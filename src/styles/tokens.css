@@ -1,0 +1,204 @@
+/* Kinet light UI: shared primitives and semantic roles. */
+:root {
+  /* Palette primitives */
+  --palette-white: #ffffff;
+  --palette-paper: #ededed;
+  --palette-control: #f0f0f0;
+  --palette-hover: #e8e8e8;
+  --palette-line: #e2e2e2;
+  --palette-ink: #111111;
+  --palette-ink-hover: #292929;
+  --palette-muted: #656565;
+  --palette-faint: #747474;
+  --palette-pink: #c32179;
+  --palette-pink-soft: #fff0f7;
+  --palette-orange: #ff8630;
+  --palette-pink-export: #ff2877;
+  --palette-error: #b42332;
+  --palette-warning: #765314;
+  --palette-overlay: #17171766;
+  --palette-grid: #77777730;
+  --palette-shadow: #17171712;
+
+  /* Semantic colors */
+  --color-canvas-selection: var(--palette-pink);
+  /* Selection color in the Three shader’s linear RGB space. */
+  --color-canvas-selection-linear: 0.546 0.015 0.191;
+  --color-text-primary: var(--palette-ink);
+  --color-bg-root: var(--palette-paper);
+  --color-bg-app: var(--palette-paper);
+  --color-bg-panel: var(--palette-white);
+  --color-bg-control: var(--palette-control);
+  --color-border-default: var(--palette-line);
+  --color-text-secondary: var(--palette-muted);
+  --color-accent: var(--palette-pink);
+  --color-focus: var(--palette-pink);
+  --color-status-saved: var(--palette-ink);
+  --color-status-pending: var(--palette-warning);
+  --color-text-on-accent: var(--palette-white);
+  --color-border-accent: var(--palette-pink);
+  --color-scrollbar: var(--palette-line);
+  --color-bg-preview: var(--palette-ink);
+  --color-border-selected: var(--palette-pink);
+  --color-bg-selected: var(--palette-pink-soft);
+  --color-bg-hover: var(--palette-hover);
+  --color-grid-dot: var(--palette-grid);
+  --color-text-faint: var(--palette-faint);
+  --color-border-subtle: var(--palette-line);
+  --color-border-icon: var(--palette-faint);
+  --color-border-active: var(--palette-ink);
+  --color-border-media-selected: var(--palette-pink);
+  --color-bg-media-selected: var(--palette-pink-soft);
+  --color-border-upload: var(--palette-line);
+  --color-border-strong: var(--palette-line);
+  --color-backdrop: var(--palette-overlay);
+  --color-border-option-selected: var(--palette-pink);
+  --color-bg-option-selected: var(--palette-pink-soft);
+  --color-danger: var(--palette-error);
+  --color-border-toast: var(--palette-line);
+  --color-success: var(--palette-ink);
+  --color-text-nav-active: var(--palette-pink);
+
+  /* Spacing (4px steps and exact legacy intermediate steps) */
+  --space-1-50: 6px;
+  --space-0-75: 3px;
+  --space-1-75: 7px;
+  --space-4: 16px;
+  --space-4-50: 18px;
+  --space-1-25: 5px;
+  --space-0-50: 2px;
+  --space-2: 8px;
+  --space-2-50: 10px;
+  --space-3-50: 14px;
+  --space-3: 12px;
+  --space-1: 4px;
+  --space-6: 24px;
+  --space-7-50: 30px;
+  --space-3-25: 13px;
+  --space-5-50: 22px;
+  --space-0-25: 1px;
+  --space-5: 20px;
+  --space-2-25: 9px;
+  --space-3-75: 15px;
+  --space-2-75: 11px;
+  --space-12-50: 50px;
+  --layout-mobile-bar-height: 54px;
+  --space-8: 32px;
+  --space-16-50: 66px;
+  --space-0: 0;
+
+  /* Typography primitives */
+  --font-family-sans: "Inter", Arial, sans-serif;
+  --font-size-8: 8px;
+  --font-size-10: 10px;
+  --font-size-11: 11px;
+  --font-size-12: 12px;
+  --font-size-13: 13px;
+  --font-size-14: 14px;
+  --font-size-16: 16px;
+  --font-size-19: 19px;
+  --font-size-20: 20px;
+  --font-size-22: 22px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+
+  /* Semantic typography sizes */
+  --text-badge-size: var(--font-size-8);
+  --text-micro-size: var(--font-size-10);
+  --text-caption-size: var(--font-size-11);
+  --text-label-size: var(--font-size-12);
+  --text-body-size: var(--font-size-13);
+  --text-title-size: var(--font-size-14);
+  --text-control-large-size: var(--font-size-14);
+  --text-input-mobile-size: var(--font-size-16);
+  --text-heading-size: var(--font-size-19);
+  --text-display-compact-size: var(--font-size-20);
+  --text-display-size: var(--font-size-22);
+
+  /* Typography rhythm */
+  --line-height-helper: 1.4;
+  --line-height-body: 1.5;
+  --line-height-relaxed: 1.7;
+  --line-height-normal: normal;
+
+  /* Tracking */
+  --letter-spacing-section: 0;
+  --letter-spacing-label: 0;
+  --letter-spacing-display: -1px;
+  --letter-spacing-heading: -0.4px;
+  --letter-spacing-normal: 0;
+
+  /* Shape */
+  --radius-control: 8px;
+  --radius-input: 8px;
+  --radius-sm: 4px;
+  --radius-pill: 20px;
+  --radius-lg: 10px;
+  --radius-preview: 8px;
+  --radius-canvas: 12px;
+  --radius-xs: 2px;
+  --radius-md: 8px;
+  --radius-card: 9px;
+  --radius-xl: 12px;
+  --radius-round: 50%;
+
+  /* Borders */
+  --border-width-selection: 3px;
+  --border-width-default: 1px;
+  --border-width-focus: 2px;
+
+  /* Elevation */
+  --shadow-canvas: 0 12px 32px var(--palette-shadow);
+  --shadow-control: 0 1px 3px var(--palette-shadow);
+  --shadow-dialog: 0 24px 80px var(--palette-overlay);
+  --shadow-toast: 0 8px 32px var(--palette-shadow);
+  --shadow-drawer: 0 12px 36px var(--palette-shadow);
+
+  /* Opacity */
+  --opacity-disabled: 0.3;
+  --opacity-secondary: 0.75;
+
+  /* Stacking */
+  --z-index-raised: 3;
+  --z-index-drawer: 4;
+  --z-index-toast: 8;
+
+  /* Motion */
+  --duration-hover: 0.15s;
+  --duration-press: 0.12s;
+
+  /* Easing */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Controls */
+  --control-height-compact: 23px;
+  --control-height-swatch: 26px;
+  --control-height-sm: 32px;
+  --control-height-md: 32px;
+  --control-height-touch-input: 36px;
+  --control-height-lg: 40px;
+  --control-height-nav: 44px;
+
+  /* Icons */
+  --icon-size-status: 5px;
+  --icon-size-frame: 21px;
+  --icon-size-xs: 12px;
+  --icon-size-sm: 13px;
+  --icon-size-md: 15px;
+  --icon-size-default: 17px;
+  --icon-stroke-width: 1.6;
+  /* Light editor surfaces and controls */
+  --color-ink: var(--palette-ink);
+  --color-ink-hover: var(--palette-ink-hover);
+  --color-export-warning: var(--palette-warning);
+  --gradient-export: linear-gradient(
+    -15deg,
+    var(--palette-orange),
+    var(--palette-pink-export)
+  );
+  --gradient-export-hover: var(--gradient-export);
+  --font-weight-semibold: 600;
+  --radius-panel: 16px;
+  --space-12: 48px;
+  --control-fill: 0%;
+}
