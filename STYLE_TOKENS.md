@@ -12,7 +12,7 @@ The reusable typography API is `.text-display`, `.text-heading`, `.text-section-
 
 Spacing uses a four-pixel base. Intermediate suffixes preserve needed measurements: `--space-1-25` is 5px, `--space-1-50` is 6px. Use the existing radius, border, shadow, opacity, layer, duration, easing, control-height and icon-size roles before introducing a new token.
 
-Filled property controls keep a native range input for pointer/keyboard interaction, plus an editable number field. The computed `--control-fill` is runtime state, not a theme token. Values remain legible across the black and gray portions through difference blending. A focused numeric editor switches to a solid white surface. Out-of-range values retain the existing validation and recommended-range hint; Enter commits and Escape cancels the draft.
+Filled property controls keep a native range input for pointer/keyboard interaction, plus an editable number field. The computed `--control-fill` is runtime state, not a theme token. Values remain legible across the black and gray portions through difference blending. The numeric editor stays transparent while focused, preserving the same contrast treatment and position as its display state. Out-of-range values retain the existing validation and recommended-range hint; Enter commits and Escape cancels the draft.
 
 Canvas selection tokens are passed to the 2D renderer and Three shader when Stage becomes ready. The Three selection color is specified in linear RGB. Changing those tokens requires a stage remount/reload.
 
@@ -24,6 +24,7 @@ Keyframe controls, tracks, callbacks and help text are removed. `settingsAt` ign
 
 - Artwork palettes, fonts, card radii, shading, and template animation values in model/rendering modules are document content. They must remain independent of UI styling and export correctly.
 - Responsive breakpoints, structural panel widths, aspect ratios, measured canvas dimensions, SVG path coordinates and one-off layout/effect geometry remain local. CSS media queries cannot use ordinary custom properties.
+- Color-code readouts use a fixed 9ch content allowance plus tokenized padding so full hex values align regardless of their glyph widths.
 - The workspace dot size/pitch, centering transforms, press scale and accessibility clipping are specific geometry rather than general spacing tokens.
 - Font-face family/weight descriptors are font asset metadata; the audit excludes that block.
 - Unitless zero, `none`, `inherit`, `transparent`, `auto` and `currentColor` remain CSS keywords/identities.

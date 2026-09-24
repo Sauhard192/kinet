@@ -1,15 +1,14 @@
 import { getTemplateControls } from "../engine/controls.js";
 import PropertyControl from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ratios,
-  defaults,
   templates,
   resetTemplate,
   moveMedia,
 } from "../engine/model.js";
-import Icon, { IconButton } from "./Icon.jsx";
+import Icon from "./Icon.jsx";
 function Section({ title, children, collapsible = false, initialOpen = true }) {
   const [open, setOpen] = useState(initialOpen);
   return (
@@ -56,13 +55,129 @@ export default function Properties({
   setting,
   onMedia,
   onBackground,
-  onLogo,
   selected,
   onSelect,
   onClose,
   notify,
 }) {
   const [drag, setDrag] = useState(null);
+  const [insertion, setInsertion] = useState(null);
+  const [announcement, setAnnouncement] = useState("");
+  const panelRef = useRef(null),
+    listRef = useRef(null);
+  const dragRef = useRef(null),
+    insertionRef = useRef(null),
+    pointerY = useRef(null);
+  const keyboardDrag = useRef(false);
+  const preview = (position) => {
+    insertionRef.current = position;
+    setInsertion(position);
+  };
+  const cancelDrag = () => {
+    dragRef.current = null;
+    pointerY.current = null;
+    keyboardDrag.current = false;
+    setDrag(null);
+    preview(null);
+  };
+  const targetAt = (y) => {
+    const cards = [...listRef.current.querySelectorAll(".media-slot")];
+    const index = cards.findIndex((card) => {
+      const box = card.getBoundingClientRect();
+      return y < box.top + box.height / 2;
+    });
+    preview(index < 0 ? cards.length : index);
+  };
+  const finishDrag = () => {
+    const from = dragRef.current,
+      boundary = insertionRef.current;
+    if (from === null || boundary === null) return cancelDrag();
+    const to = boundary > from ? boundary - 1 : boundary;
+    if (to !== from) {
+      change((p) => ({ ...p, media: moveMedia(p.media, from, to) }));
+      if (selected === from) onSelect(to);
+      else if (from < selected && selected <= to) onSelect(selected - 1);
+      else if (to <= selected && selected < from) onSelect(selected + 1);
+    }
+    setAnnouncement(`Slot ${from + 1} moved to position ${to + 1}.`);
+    const restoreFocus = keyboardDrag.current;
+    cancelDrag();
+    if (restoreFocus)
+      requestAnimationFrame(() =>
+        listRef.current?.querySelectorAll(".drag-handle")[to]?.focus(),
+      );
+  };
+  useEffect(() => {
+    if (drag === null) return;
+    let frame;
+    const tick = () => {
+      if (pointerY.current !== null && panelRef.current) {
+        const panel = panelRef.current,
+          box = panel.getBoundingClientRect();
+        const y = pointerY.current,
+          edge = 56;
+        const speed =
+          y < box.top + edge
+            ? -Math.min(10, (box.top + edge - y) / 5)
+            : y > box.bottom - edge
+              ? Math.min(10, (y - box.bottom + edge) / 5)
+              : 0;
+        if (speed) {
+          panel.scrollTop += speed;
+          targetAt(y);
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [drag]);
+  const handleReorderKey = (e, i) => {
+    if ([" ", "Enter", "ArrowUp", "ArrowDown", "Escape"].includes(e.key))
+      e.stopPropagation();
+    if (dragRef.current === null) {
+      if (e.key !== " " && e.key !== "Enter") return;
+      e.preventDefault();
+      keyboardDrag.current = true;
+      dragRef.current = i;
+      setDrag(i);
+      preview(i);
+      setAnnouncement(
+        `Picked up slot ${i + 1}. Use arrow keys to move, Enter to drop, Escape to cancel.`,
+      );
+      return;
+    }
+    if (!keyboardDrag.current) return;
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      cancelDrag();
+      setAnnouncement("Reordering cancelled.");
+    } else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      finishDrag();
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const from = dragRef.current,
+        boundary = insertionRef.current;
+      const current = boundary > from ? boundary - 1 : boundary;
+      const to = Math.max(
+        0,
+        Math.min(project.count - 1, current + (e.key === "ArrowDown" ? 1 : -1)),
+      );
+      preview(to > from ? to + 1 : to);
+      setAnnouncement(`Drop position ${to + 1} of ${project.count}.`);
+      listRef.current
+        .querySelectorAll(".media-slot")
+        [to]?.scrollIntoView({ block: "nearest" });
+    } else if (e.key === "Tab") cancelDrag();
+  };
+  const dropGap = (position) => (
+    <div
+      aria-hidden="true"
+      className={`media-drop-gap${drag !== null && insertion === position && position !== drag && position !== drag + 1 ? " active" : ""}`}
+    />
+  );
   const kind = templates.find((t) => t.name === project.template)?.kind;
   const ring = ["ring", "vertical"].includes(kind);
   const grid = ["wall", "grid", "flip", "pop"].includes(kind);
@@ -77,7 +192,29 @@ export default function Properties({
     />
   );
   return (
-    <aside className="properties panel" aria-label="Showcase properties">
+    <aside
+      ref={panelRef}
+      className="properties panel"
+      aria-label="Showcase properties"
+      onDragOver={(e) => {
+        if (dragRef.current === null) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        pointerY.current = e.clientY;
+        targetAt(e.clientY);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) {
+          pointerY.current = null;
+          preview(null);
+        }
+      }}
+      onDrop={(e) => {
+        if (dragRef.current === null) return;
+        e.preventDefault();
+        finishDrag();
+      }}
+    >
       <div className="mobile-panel-heading panel-heading">
         Properties
         <button aria-label="Close properties" onClick={onClose}>
@@ -133,80 +270,94 @@ export default function Properties({
             </button>
           </div>
         </div>
-        <div className="media-list">
+        <p className="sr-only" id="media-reorder-help">
+          Press Space or Enter to pick up a slot, arrow keys to move, Enter to
+          drop, and Escape to cancel.
+        </p>
+        <div className="sr-only" role="status" aria-live="polite">
+          {announcement}
+        </div>
+        <div className="media-list" ref={listRef}>
           {Array.from({ length: project.count }, (_, i) => (
-            <div
-              className={`media-slot ${selected === i ? "selected" : ""}`}
-              key={i}
-              draggable
-              onDragStart={(e) => {
-                setDrag(i);
-                e.dataTransfer.effectAllowed = "move";
-              }}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (e.dataTransfer.files.length) {
-                  onMedia(i, e.dataTransfer.files);
-                  return;
-                }
-                if (drag !== null && drag !== i)
-                  change((p) => {
-                    const m = moveMedia(p.media, drag, i);
-                    return { ...p, media: m };
-                  });
-                setDrag(null);
-              }}
-            >
-              <button
-                className="drag-handle"
-                title="Move slot up"
-                aria-label={`Move slot ${i + 1} up`}
-                disabled={i === 0}
-                onClick={() =>
-                  change((p) => {
-                    const m = [...p.media];
-                    [m[i - 1], m[i]] = [m[i], m[i - 1]];
-                    return { ...p, media: m };
-                  })
-                }
-              >
-                ⠿
-              </button>
-              <button
-                className="media-thumb"
-                aria-label={`Upload media to slot ${i + 1}`}
-                onClick={() => onMedia(i)}
-              >
-                {project.media[i]?.src ? (
-                  <img src={project.media[i].src} alt="" />
-                ) : (
-                  <Icon name="plus" size="var(--icon-size-md)" />
-                )}
-              </button>
-              <button
-                className="slot-info"
-                onClick={() => onSelect(selected === i ? -1 : i)}
-              >
-                <strong>Slot {i + 1}</strong>
-                <span>{project.media[i]?.name || "Drop or click to add"}</span>
-              </button>
-              {project.media[i] && (
-                <button
-                  className="remove-media"
-                  aria-label={`Clear slot ${i + 1}`}
-                  onClick={() =>
-                    change((p) => ({
-                      ...p,
-                      media: p.media.map((m, j) => (j === i ? null : m)),
-                    }))
+            <React.Fragment key={i}>
+              {dropGap(i)}
+              <div
+                className={`media-slot ${selected === i ? "selected" : ""}${drag === i ? " is-dragging" : ""}`}
+                onDragOver={(e) => {
+                  if (e.dataTransfer.types.includes("Files"))
+                    e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  if (e.dataTransfer.files.length) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onMedia(i, e.dataTransfer.files);
                   }
+                }}
+              >
+                <button
+                  className="drag-handle"
+                  title="Drag to reorder"
+                  aria-label={`Reorder slot ${i + 1}`}
+                  aria-describedby="media-reorder-help"
+                  aria-pressed={drag === i}
+                  draggable
+                  onDragStart={(e) => {
+                    keyboardDrag.current = false;
+                    dragRef.current = i;
+                    setDrag(i);
+                    preview(i);
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", String(i));
+                    e.dataTransfer.setDragImage(
+                      e.currentTarget.closest(".media-slot"),
+                      24,
+                      24,
+                    );
+                  }}
+                  onDragEnd={cancelDrag}
+                  onKeyDown={(e) => handleReorderKey(e, i)}
                 >
-                  ×
+                  ⠿
                 </button>
-              )}
-            </div>
+                <button
+                  className="media-thumb"
+                  aria-label={`Upload media to slot ${i + 1}`}
+                  onClick={() => onMedia(i)}
+                >
+                  {project.media[i]?.src ? (
+                    <img src={project.media[i].src} alt="" draggable={false} />
+                  ) : (
+                    <Icon name="plus" size="var(--icon-size-md)" />
+                  )}
+                </button>
+                <button
+                  className="slot-info"
+                  onClick={() => onSelect(selected === i ? -1 : i)}
+                >
+                  <strong>Slot {i + 1}</strong>
+                  <span>
+                    {project.media[i]?.name || "Drop or click to add"}
+                  </span>
+                </button>
+                {project.media[i] && (
+                  <button
+                    className="remove-media"
+                    aria-label={`Clear slot ${i + 1}`}
+                    onClick={() =>
+                      change((p) => ({
+                        ...p,
+                        media: p.media.map((m, j) => (j === i ? null : m)),
+                      }))
+                    }
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            </React.Fragment>
           ))}
+          {dropGap(project.count)}
         </div>
         <button
           className="subtle-button full"
@@ -241,128 +392,6 @@ export default function Properties({
           }
         />
       </Section>
-      <Section title="TEXT" collapsible>
-        {project.texts.map((text, i) => (
-          <div className="text-editor" key={text.id}>
-            <div className="text-title">
-              <input
-                aria-label={`Text ${i + 1}`}
-                value={text.content}
-                onChange={(e) =>
-                  change((p) => ({
-                    ...p,
-                    texts: p.texts.map((t) =>
-                      t.id === text.id ? { ...t, content: e.target.value } : t,
-                    ),
-                  }))
-                }
-              />
-              <IconButton
-                name="trash"
-                label={`Delete text ${i + 1}`}
-                onClick={() =>
-                  change((p) => ({
-                    ...p,
-                    texts: p.texts.filter((t) => t.id !== text.id),
-                  }))
-                }
-              />
-            </div>
-            <div className="text-options">
-              <label>
-                Size
-                <input
-                  aria-label={`Text ${i + 1} size`}
-                  type="number"
-                  min="1"
-                  max="30"
-                  value={text.size}
-                  onChange={(e) =>
-                    change((p) => ({
-                      ...p,
-                      texts: p.texts.map((t) =>
-                        t.id === text.id
-                          ? {
-                              ...t,
-                              size: Math.max(1, Math.min(30, +e.target.value)),
-                            }
-                          : t,
-                      ),
-                    }))
-                  }
-                />
-              </label>
-              <label>
-                Y
-                <input
-                  aria-label={`Text ${i + 1} vertical position`}
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={text.y}
-                  onChange={(e) =>
-                    change((p) => ({
-                      ...p,
-                      texts: p.texts.map((t) =>
-                        t.id === text.id ? { ...t, y: +e.target.value } : t,
-                      ),
-                    }))
-                  }
-                />
-              </label>
-              <input
-                aria-label={`Text ${i + 1} color`}
-                type="color"
-                value={text.color}
-                onChange={(e) =>
-                  change((p) => ({
-                    ...p,
-                    texts: p.texts.map((t) =>
-                      t.id === text.id ? { ...t, color: e.target.value } : t,
-                    ),
-                  }))
-                }
-              />
-            </div>
-          </div>
-        ))}
-        <button
-          className="subtle-button full"
-          onClick={() =>
-            change((p) => ({
-              ...p,
-              texts: [
-                ...p.texts,
-                {
-                  id: crypto.randomUUID(),
-                  content: "Your next great idea.",
-                  size: 6,
-                  x: 50,
-                  y: 85,
-                  color: "#f1f1eb",
-                },
-              ],
-            }))
-          }
-        >
-          + Add text
-        </button>
-      </Section>
-      <Section title="LOGO" collapsible>
-        <button className="upload-logo" onClick={onLogo}>
-          <Icon name="image" />
-          {project.logo ? "Replace logo" : "Upload logo"}
-          <span>PNG, JPG, SVG</span>
-        </button>
-        {project.logo && (
-          <button
-            className="subtle-button full"
-            onClick={() => change((p) => ({ ...p, logo: null }))}
-          >
-            Remove logo
-          </button>
-        )}
-      </Section>
       <Section title={project.template.toUpperCase()}>
         <Choices
           values={["Colour", "Gradient", "Image"]}
@@ -370,7 +399,7 @@ export default function Properties({
           onChange={(v) => change((p) => ({ ...p, bgMode: v }))}
         />
         {project.bgMode === "Image" ? (
-          <button className="upload-logo" onClick={onBackground}>
+          <button className="upload-background" onClick={onBackground}>
             <Icon name="image" />
             {project.bgImage ? "Replace background" : "Upload background"}
           </button>

@@ -13,7 +13,6 @@ const paths = {
   image: "M3 3h18v18H3Z M3 17l6-6 4 4 3-3 5 5 M15 7h.01",
   grid: "M3 3h7v7H3Zm11 0h7v7h-7ZM3 14h7v7H3Zm11 0h7v7h-7Z",
   sliders: "M4 6h16M4 18h16M8 3v6m8 6v6",
-  trash: "M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
   plus: "M12 5v14M5 12h14",
   check: "m5 12 4 4L19 6",
   help: "M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4M12 18h.01",

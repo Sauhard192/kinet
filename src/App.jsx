@@ -47,6 +47,22 @@ function load() {
   }
 }
 export default function App() {
+  useEffect(() => {
+    const root = document.documentElement;
+    const pointerFocus = () => { root.dataset.focusInput = "pointer"; };
+    const keyboardFocus = (event) => {
+      if (["Tab", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+        root.dataset.focusInput = "keyboard";
+      }
+    };
+    document.addEventListener("pointerdown", pointerFocus, true);
+    document.addEventListener("keydown", keyboardFocus, true);
+    return () => {
+      document.removeEventListener("pointerdown", pointerFocus, true);
+      document.removeEventListener("keydown", keyboardFocus, true);
+      delete root.dataset.focusInput;
+    };
+  }, []);
   const [project, setProject] = useState(load);
   const projectRef = useRef(project);
   const history = useRef([project]);
@@ -208,7 +224,6 @@ export default function App() {
         ),
       );
       change((p) => {
-        if (target === "logo") return { ...p, logo: media[0].src };
         if (target === "background")
           return { ...p, bgImage: media[0].src, bgMode: "Image" };
         const arr = [...p.media];
@@ -362,7 +377,6 @@ export default function App() {
         setting={setting}
         onMedia={chooseMedia}
         onBackground={() => chooseMedia("background")}
-        onLogo={() => chooseMedia("logo")}
         selected={selected}
         onSelect={setSelected}
         onClose={() => setPanel(null)}
@@ -504,12 +518,6 @@ export default function App() {
           <p className="modal-description">
             Adjust the template controls, then use playback to preview your
             loop.
-          </p>
-          <p className="replica-note">
-            Independent local replica. Template motions are approximations;
-            sample artwork is original. Image uploads, MP4 and WebM export are
-            supported. Cloud accounts, video uploads and proprietary export
-            pipeline are not included.
           </p>
         </Modal>
       )}

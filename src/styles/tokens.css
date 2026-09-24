@@ -29,17 +29,19 @@
   --color-bg-app: var(--palette-paper);
   --color-bg-panel: var(--palette-white);
   --color-bg-control: var(--palette-control);
+  --color-bg-hover-subtle: color-mix(in srgb, var(--palette-control) 40%, var(--palette-white));
   --color-border-default: var(--palette-line);
+  --color-border-hover: color-mix(in srgb, var(--palette-line) 85%, var(--palette-ink));
   --color-text-secondary: var(--palette-muted);
   --color-accent: var(--palette-pink);
-  --color-focus: var(--palette-pink);
+  --color-focus: var(--palette-faint);
   --color-status-saved: var(--palette-ink);
   --color-status-pending: var(--palette-warning);
   --color-text-on-accent: var(--palette-white);
   --color-border-accent: var(--palette-pink);
   --color-scrollbar: var(--palette-line);
   --color-bg-preview: var(--palette-ink);
-  --color-border-selected: var(--palette-pink);
+  --color-border-selected: var(--palette-ink);
   --color-bg-selected: var(--palette-pink-soft);
   --color-bg-hover: var(--palette-hover);
   --color-grid-dot: var(--palette-grid);
@@ -47,7 +49,7 @@
   --color-border-subtle: var(--palette-line);
   --color-border-icon: var(--palette-faint);
   --color-border-active: var(--palette-ink);
-  --color-border-media-selected: var(--palette-pink);
+  --color-border-media-selected: var(--color-border-selected);
   --color-bg-media-selected: var(--palette-pink-soft);
   --color-border-upload: var(--palette-line);
   --color-border-strong: var(--palette-line);
@@ -78,7 +80,6 @@
   --space-5-50: 22px;
   --space-0-25: 1px;
   --space-5: 20px;
-  --space-2-25: 9px;
   --space-3-75: 15px;
   --space-2-75: 11px;
   --space-12-50: 50px;
@@ -173,6 +174,7 @@
   /* Controls */
   --control-height-compact: 23px;
   --control-height-swatch: 26px;
+  --control-height-slider: 28px;
   --control-height-sm: 32px;
   --control-height-md: 32px;
   --control-height-touch-input: 36px;
@@ -196,7 +198,11 @@
     var(--palette-orange),
     var(--palette-pink-export)
   );
-  --gradient-export-hover: var(--gradient-export);
+  --color-button-hover-overlay: color-mix(in srgb, var(--palette-white) 12%, transparent);
+  --gradient-export-hover: linear-gradient(
+    var(--color-button-hover-overlay),
+    var(--color-button-hover-overlay)
+  ), var(--gradient-export);
   --font-weight-semibold: 600;
   --radius-panel: 16px;
   --space-12: 48px;

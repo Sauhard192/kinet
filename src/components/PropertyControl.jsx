@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 
 export default function PropertyControl({ control, name, value, setting }) {
   const [draft, setDraft] = useState(null),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [editing, setEditing] = useState(false);
   const {
     label,
     unit,
@@ -16,7 +17,7 @@ export default function PropertyControl({ control, name, value, setting }) {
     Math.min(100, ((value - min) / (max - min)) * 100),
   );
   const commit = () => {
-    if (draft === null) return;
+    if (draft === null) return true;
     const next = Number(draft);
     if (
       draft.trim() === "" ||
@@ -25,12 +26,14 @@ export default function PropertyControl({ control, name, value, setting }) {
       next > hardMax
     ) {
       setError(`Enter a value from ${hardMin} to ${hardMax}${unit}.`);
-      return;
+      return false;
     }
     setting(name, next, true);
     setDraft(null);
     setError("");
+    return true;
   };
+  const selectOnPointerUp = useRef(false);
   const hint = `control-hint-${name}`;
   return (
     <div className="property-control">
@@ -38,7 +41,7 @@ export default function PropertyControl({ control, name, value, setting }) {
         {label}
       </label>
       <div
-        className="filled-control"
+        className={`filled-control${editing ? " is-editing" : ""}`}
         style={{ "--control-fill": `${progress}%` }}
       >
         <input
@@ -71,20 +74,38 @@ export default function PropertyControl({ control, name, value, setting }) {
             max={hardMax}
             step={step}
             value={draft ?? value}
+            onFocus={(e) => {
+              setEditing(true);
+              e.currentTarget.select();
+            }}
+            onPointerDown={(e) => {
+              setEditing(true);
+              selectOnPointerUp.current = document.activeElement !== e.currentTarget;
+            }}
+            onPointerUp={(e) => {
+              if (selectOnPointerUp.current) e.currentTarget.select();
+              selectOnPointerUp.current = false;
+            }}
+            onPointerCancel={() => { selectOnPointerUp.current = false; }}
             onChange={(e) => {
+              setEditing(true);
               setDraft(e.target.value);
               setError("");
             }}
-            onBlur={commit}
+            onBlur={() => {
+              commit();
+              setEditing(false);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                commit();
+                if (commit()) setEditing(false);
               }
               if (e.key === "Escape") {
                 e.preventDefault();
                 setDraft(null);
                 setError("");
+                setEditing(false);
               }
             }}
           />
