@@ -1,6 +1,7 @@
+import { Field } from "./UI.jsx";
 import React, { useRef, useState } from "react";
 
-export default function PropertyControl({ control, name, value, setting }) {
+export default function PropertyControl({ control, name, value, setting, hideLabel = false }) {
   const [draft, setDraft] = useState(null),
     [error, setError] = useState(""),
     [editing, setEditing] = useState(false);
@@ -36,10 +37,7 @@ export default function PropertyControl({ control, name, value, setting }) {
   const selectOnPointerUp = useRef(false);
   const hint = `control-hint-${name}`;
   return (
-    <div className="property-control">
-      <label className="control-label text-label" htmlFor={`setting-${name}`}>
-        {label}
-      </label>
+    <Field className={`property-control${hideLabel ? " property-control--unlabelled" : ""}`} hideLabel={hideLabel} label={label} controlId={`setting-${name}`}>
       <div
         className={`filled-control${editing ? " is-editing" : ""}`}
         style={{ "--control-fill": `${progress}%` }}
@@ -120,6 +118,6 @@ export default function PropertyControl({ control, name, value, setting }) {
         {error ||
           `${outside ? "Custom value · " : ""}Drag the bar or type a value. Slider range ${min}–${max}${unit}. Type ${hardMin}–${hardMax}${unit}.`}
       </div>
-    </div>
+    </Field>
   );
 }

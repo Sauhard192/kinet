@@ -1,36 +1,41 @@
-# Kinet visual system
+# Kinet design system
 
-The editor is light-only: rounded white panels on a neutral gray workspace, black controls, restrained pink selection/focus accents, and a rose-to-pink Export button. The dotted canvas workspace and existing panel placement are retained.
+The application keeps two CSS files: `src/styles/tokens.css` and `src/styles/styles.css`.
 
-`src/styles/tokens.css` defines the palette primitives and semantic roles under `:root`. `src/styles/styles.css` imports it before defining shared typography, components and responsive layouts. There are no dark-theme overrides or theme-switching controls.
+## Architecture
 
-## Typography and controls
+`tokens.css` contains ordered foundations (palette, spacing, type, shape and motion), semantic roles (surface, text, border, feedback and actions), and shared density/layout decisions. Components consume semantic roles. Spacing primitives remain appropriate for local layout. Do not add a component token simply to rename an existing role.
 
-Inter is self-hosted in `public/fonts/InterVariable.woff2`, with its SIL Open Font License beside it. The font is preloaded and uses `font-display: swap`. No external font request is needed at runtime.
+`styles.css` holds typography, base elements, layout, component rules and responsive treatment. No styling framework or component stylesheet hierarchy is required.
 
-The reusable typography API is `.text-display`, `.text-heading`, `.text-section-title`, `.text-body`, `.text-label`, `.text-control`, `.text-caption`, and `.text-helper`. Component rules reference semantic sizes; shared font definitions reference primitive family/weight/line-height/tracking tokens.
+Shared React parts are `Button.jsx` and `UI.jsx` (PanelHeading, AccordionHeading, Field, SelectableCard). They preserve native buttons/labels and existing event handlers. Feature components continue to own application state, uploads, selection, slider validation and drag/drop. IconButton uses the same Button component. Button variants are quiet, secondary, primary and export; feature classes provide layout only where possible.
 
-Spacing uses a four-pixel base. Intermediate suffixes preserve needed measurements: `--space-1-25` is 5px, `--space-1-50` is 6px. Use the existing radius, border, shadow, opacity, layer, duration, easing, control-height and icon-size roles before introducing a new token.
+## Interaction contract
 
-Filled property controls keep a native range input for pointer/keyboard interaction, plus an editable number field. The computed `--control-fill` is runtime state, not a theme token. Values remain legible across the black and gray portions through difference blending. The numeric editor stays transparent while focused, preserving the same contrast treatment and position as its display state. Out-of-range values retain the existing validation and recommended-range hint; Enter commits and Escape cancels the draft.
+- Default: neutral surfaces and borders.
+- Hover: subtle neutral surface or black accordion text; no accordion background.
+- Selected: black border and default white surface, taking precedence over hover.
+- Keyboard focus: gray ring. Pointer interaction suppresses ordinary focus rings.
+- Numeric editing: gray slider ring even after pointer focus; transparent numeric editor.
+- Dragging: dimmed source, black insertion line and animated gap. Reduced motion disables transitions.
+- Invalid: error treatment and existing explanatory text.
+- Disabled: subdued controls with native disabled semantics.
+- Brand: orange/pink is reserved for the Export gradient. Document artwork colors remain independent.
 
-Canvas selection tokens are passed to the 2D renderer and Three shader when Stage becomes ready. The Three selection color is specified in linear RGB. Changing those tokens requires a stage remount/reload.
+## Density and typography
 
-## Keyframing
+Desktop control sizes are 24px small, 28px default and 32px comfortable. Touch targets use 44px through centralized density overrides for narrow screens and coarse pointers. Compact property rows retain the approved 10px gap. Media/template cards have intrinsic content height rather than a forced button height.
 
-Keyframe controls, tracks, callbacks and help text are removed. `settingsAt` ignores keyframe data at every playhead time. Both preview and all export renderers use that resolver. Template motion, playback, seeking, duration and undo/redo still work. Legacy keyframe fields remain valid for file compatibility and are inert.
+Normal spacing follows a 4px rhythm. 1px/2px allowances are optical adjustments; 10px is an intentional compact row exception. Panel heading/content padding and scrollbar insets have separate shared roles. Rounded controls/cards use 8px; canvas 12px; panels 16px.
 
-## Intentional exceptions
+Typography classes define family, size, weight, line height and tracking together. Numeric editors use tabular figures. Mobile numeric text remains larger. Tiny badges and micro labels retain their explicit roles rather than forcing all text into the same size.
 
-- Artwork palettes, fonts, card radii, shading, and template animation values in model/rendering modules are document content. They must remain independent of UI styling and export correctly.
-- Responsive breakpoints, structural panel widths, aspect ratios, measured canvas dimensions, SVG path coordinates and one-off layout/effect geometry remain local. CSS media queries cannot use ordinary custom properties.
-- Color-code readouts use a fixed 9ch content allowance plus tokenized padding so full hex values align regardless of their glyph widths.
-- The workspace dot size/pitch, centering transforms, press scale and accessibility clipping are specific geometry rather than general spacing tokens.
-- Font-face family/weight descriptors are font asset metadata; the audit excludes that block.
-- Unitless zero, `none`, `inherit`, `transparent`, `auto` and `currentColor` remain CSS keywords/identities.
+## Runtime values and exceptions
 
-## Checks
+Slider `--control-fill` belongs to the component and is set from live state. Canvas selection has a single CSS color; the renderer derives its linear RGB value from the browser-resolved color. Artwork palettes, geometry, responsive breakpoints, aspect ratios, intrinsic text widths, drag pointer coordinates and animation content are not UI theme tokens.
 
-Run `npm run audit:tokens`, `npm test` and `npm run build`. The token audit checks raw UI values, missing references and unused definitions. Font metadata and the document/geometry exceptions above are deliberately excluded.
+## Maintenance
 
-Browser review covered desktop and mobile layouts, panel scroll containment, filled-slider typing and keyboard adjustment, validation and Escape recovery, template/reset interactions, and the export settings dialog. No page overflow occurred at 360, 768, 1024, 1440 and 1920 CSS pixels. The Prism driver could not run because its Playwright dependency was unavailable; the equivalent viewport sweep and visual inspection used the available browser tools.
+Use existing semantic roles before creating new ones. Change shared components when behavior must remain consistent across features. Avoid generic hover overrides that accidentally recolor specialized buttons. Keep selection and keyboard/editing focus distinct.
+
+This migration was implemented without running tests, builds, token audits or browser checks, at the user's request. Earlier verification records describe earlier versions; they do not validate this migration.

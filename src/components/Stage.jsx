@@ -10,7 +10,6 @@ export default function Stage({
   selected,
   onSelect,
   onMove,
-  onZoom,
   onMedia,
 }) {
   const [renderError, setRenderError] = useState("");
@@ -42,14 +41,20 @@ export default function Stage({
   useEffect(() => {
     if (!ready) return;
     const ui = getComputedStyle(wrap.current);
+    const selectionColor = ui.getPropertyValue("--canvas-selection").trim();
+    // Resolve any CSS color syntax through the browser, then convert sRGB for Three.
+    const colorContext = document.createElement("canvas").getContext("2d");
+    colorContext.canvas.width = colorContext.canvas.height = 1;
+    colorContext.fillStyle = selectionColor;
+    colorContext.fillRect(0, 0, 1, 1);
+    const channels = colorContext.getImageData(0, 0, 1, 1).data;
     const selectionStyle = {
-      color: ui.getPropertyValue("--color-canvas-selection").trim(),
+      color: selectionColor,
       width: parseFloat(ui.getPropertyValue("--border-width-selection")),
-      linear: ui
-        .getPropertyValue("--color-canvas-selection-linear")
-        .trim()
-        .split(/\s+/)
-        .map(Number),
+      linear: Array.from(channels).slice(0, 3).map((channel) => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      }),
     };
     let frame;
     let lastProject,
@@ -99,7 +104,7 @@ export default function Stage({
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
-      setBounds({ width: r.width, height: r.height - 10 });
+      setBounds({ width: r.width, height: r.height });
     });
     observer.observe(wrap.current);
     return () => observer.disconnect();
@@ -185,18 +190,6 @@ export default function Stage({
           {renderError || "Loading 3D preview…"}
         </div>
       )}
-      <div className="stage-hint">
-        {selected >= 0
-          ? `Slot ${selected + 1} selected · double-click to replace`
-          : "Drag to position · Space to play"}
-        <button
-          className="zoom-button"
-          onClick={() => onZoom(project.settings.zoom === 100 ? 125 : 100)}
-          title="Toggle preview zoom"
-        >
-          {Math.round(project.settings.zoom)}%
-        </button>
-      </div>
     </div>
   );
 }

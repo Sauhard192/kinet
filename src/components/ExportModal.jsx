@@ -1,13 +1,13 @@
+import Button from "./Button.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
-import Icon from "./Icon.jsx";
+import { SegmentedControl } from "./UI.jsx";
 import { download, exportVideo } from "../engine/export.js";
 import {
   EXPORT_STORAGE_KEY,
   exportDefaults,
   validExportSettings,
   resolutions,
-  exportDimensions,
   exportSummary,
   fileSize,
   videoTime,
@@ -25,19 +25,7 @@ function Options({ label, items, value, onChange }) {
   return (
     <fieldset className="export-options">
       <legend>{label}</legend>
-      <div className="export-option-row">
-        {items.map((item) => (
-          <button
-            type="button"
-            key={item.value}
-            aria-pressed={value === item.value}
-            onClick={() => onChange(item.value)}
-          >
-            <span>{item.label}</span>
-            {item.detail && <small>{item.detail}</small>}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl label={label} items={items} value={value} onChange={onChange} />
     </fieldset>
   );
 }
@@ -93,12 +81,13 @@ export default function ExportModal({ project, onClose, onStart }) {
     <Modal
       title={
         result
-          ? "Export complete"
+          ? "Video Export Completed!"
           : busy
             ? "Exporting your reel"
-            : "Export video"
+            : "Export Video"
       }
-      className="export-dialog"
+      className={`export-dialog${result ? " export-dialog--success" : ""}`}
+      hideHeader={!!result}
       closeDisabled={busy}
       onClose={() => {
         if (!active.current) onClose();
@@ -116,10 +105,7 @@ export default function ExportModal({ project, onClose, onStart }) {
             label="Resolution"
             value={options.resolution}
             onChange={(v) => choose("resolution", v)}
-            items={resolutions.map(([value, label]) => {
-              const d = exportDimensions(project.ratio, value);
-              return { value, label, detail: `${d.width} × ${d.height} px` };
-            })}
+            items={resolutions.map(([value, label]) => ({ value, label }))}
           />
           <div className="export-paired">
             <Options
@@ -159,32 +145,22 @@ export default function ExportModal({ project, onClose, onStart }) {
       )}
       {result && (
         <div className="export-complete" role="status">
-          <span className="export-check" aria-hidden="true">
-            ✓
-          </span>
+          <img
+            className="export-success-image"
+            src={`${import.meta.env.BASE_URL}assets/images/success-modal-image.png`}
+            alt=""
+          />
+          <h2 className="text-heading">Video Export Completed!</h2>
           <p>Your showcase reel has been downloaded.</p>
         </div>
       )}
-      <dl className="export-details">
-        <div>
-          <dt>Resolution</dt>
-          <dd>
-            {shown.width} × {shown.height} px
-          </dd>
-        </div>
-        <div>
-          <dt>Video</dt>
-          <dd>
-            {shown.format} · {shown.fps} fps · {videoTime(shown.duration)}
-          </dd>
-        </div>
-        <div>
-          <dt>{result ? "File size" : "Estimated size"}</dt>
-          <dd>
-            {result
-              ? fileSize(result.blob.size)
-              : `≈ ${fileSize(shown.estimatedBytes)}`}
-          </dd>
+      <dl className="export-details" aria-label="Export summary">
+        <div><dt className="sr-only">Resolution</dt><dd>{shown.width} × {shown.height} px</dd></div>
+        <div><dt className="sr-only">Format</dt><dd>{shown.format}</dd></div>
+        <div><dt className="sr-only">Frame rate</dt><dd>{shown.fps} fps</dd></div>
+        <div><dt className="sr-only">Duration</dt><dd>{videoTime(shown.duration)}</dd></div>
+        <div><dt className="sr-only">{result ? "File size" : "Estimated size"}</dt>
+          <dd>{result ? fileSize(result.blob.size) : `≈ ${fileSize(shown.estimatedBytes)}`}</dd>
         </div>
       </dl>
       {!busy && !result && summary.emptySlots > 0 && (
@@ -202,46 +178,28 @@ export default function ExportModal({ project, onClose, onStart }) {
         </p>
       )}
       {busy ? (
-        <button
+        <Button
           type="button"
-          className="subtle-button full large"
+          variant="secondary" size="lg" className="subtle-button full"
           onClick={() => {
             setProgress((p) => ({ ...p, stage: "Cancelling export" }));
             controller.current?.abort();
           }}
         >
           Cancel export
-        </button>
+        </Button>
       ) : result ? (
-        <div className="export-actions">
-          <button
-            type="button"
-            className="subtle-button"
-            onClick={() => {
-              setResult(null);
-              setError("");
-            }}
-          >
-            Export again
-          </button>
-          <button
-            type="button"
-            className="primary large"
-            onClick={() => download(result.blob, result.name)}
-          >
-            <Icon name="download" />
-            Download again
-          </button>
+        <div className="export-success-actions">
+          <Button variant="primary" size="lg" onClick={onClose}>OK</Button>
         </div>
       ) : (
         <div className="export-actions">
-          <button type="button" className="subtle-button" onClick={onClose}>
+          <Button type="button" variant="secondary" size="lg" className="export-secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="button" className="primary large" onClick={start}>
-            <Icon name="download" />
-            Export video
-          </button>
+          </Button>
+          <Button variant="primary" type="button" size="lg" onClick={start}>
+            Export Video
+          </Button>
         </div>
       )}
     </Modal>

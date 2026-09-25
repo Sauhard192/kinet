@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from "react";
-import Icon from "./Icon.jsx";
+import { IconButton } from "./Icon.jsx";
 export default function Modal({
   title,
   onClose,
   children,
   className,
   closeDisabled = false,
+  hideHeader = false,
 }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -19,6 +20,7 @@ export default function Modal({
     <dialog
       ref={ref}
       className={className}
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
         if (!closeDisabled) onClose();
@@ -27,17 +29,24 @@ export default function Modal({
         if (!closeDisabled && e.target === ref.current) onClose();
       }}
     >
-      <div className="modal-head">
+      {!hideHeader && <div className="modal-head">
         <h2 className="text-heading">{title}</h2>
-        <button
+        <IconButton
+          name="close"
+          label="Close dialog"
+          size="lg"
+          variant="tertiary"
+          iconSize="var(--icon-size-close)"
           type="button"
+          className="modal-close"
           aria-label="Close dialog"
           disabled={closeDisabled}
           onClick={onClose}
-        >
-          <Icon name="close" />
-        </button>
-      </div>
+        />
+      </div>}
+      {hideHeader && (
+        <IconButton name="close" label="Close dialog" size="lg" variant="tertiary" iconSize="var(--icon-size-close)" className="modal-close modal-close-floating" disabled={closeDisabled} onClick={onClose} />
+      )}
       {children}
     </dialog>
   );

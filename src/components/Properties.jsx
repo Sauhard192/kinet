@@ -1,3 +1,5 @@
+import { PanelHeading, AccordionHeading, SelectableCard, SegmentedControl } from "./UI.jsx";
+import Button from "./Button.jsx";
 import { getTemplateControls } from "../engine/controls.js";
 import PropertyControl from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
@@ -8,45 +10,26 @@ import {
   resetTemplate,
   moveMedia,
 } from "../engine/model.js";
-import Icon from "./Icon.jsx";
+import Icon, { IconButton } from "./Icon.jsx";
 function Section({ title, children, collapsible = false, initialOpen = true }) {
   const [open, setOpen] = useState(initialOpen);
   return (
     <section className="property-section">
       {collapsible ? (
-        <button
+        <AccordionHeading
           className="section-heading text-section-title"
-          aria-expanded={open}
+          expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {title.charAt(0) + title.slice(1).toLowerCase()}
-          <span className={open ? "rotated" : ""}>
-            <Icon name="chevron" size="var(--icon-size-sm)" />
-          </span>
-        </button>
+          {title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title}
+        </AccordionHeading>
       ) : (
         <h3 className="text-section-title">
-          {title.charAt(0) + title.slice(1).toLowerCase()}
+          {title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title}
         </h3>
       )}
       {open && children}
     </section>
-  );
-}
-function Choices({ values, value, onChange, label }) {
-  return (
-    <div className="choices" aria-label={label}>
-      {values.map((v) => (
-        <button
-          key={v}
-          aria-pressed={v === value}
-          className={v === value ? "active" : ""}
-          onClick={() => onChange(v)}
-        >
-          {v}
-        </button>
-      ))}
-    </div>
   );
 }
 export default function Properties({
@@ -215,16 +198,11 @@ export default function Properties({
         finishDrag();
       }}
     >
-      <div className="mobile-panel-heading panel-heading">
-        Properties
-        <button aria-label="Close properties" onClick={onClose}>
-          <Icon name="close" />
-        </button>
-      </div>
+      <PanelHeading title="Properties" onClose={onClose} />
       <Section title="FRAME">
         <div className="frame-options">
           {Object.entries(ratios).map(([name, ratio]) => (
-            <button
+            <Button
               key={name}
               title={`Frame ${name}`}
               aria-label={`Frame ${name}`}
@@ -239,7 +217,7 @@ export default function Properties({
                 }}
               />
               <span>{name}</span>
-            </button>
+            </Button>
           ))}
         </div>
       </Section>
@@ -247,16 +225,14 @@ export default function Properties({
         <div className="media-count">
           <span>Number of images</span>
           <div>
-            <button
-              aria-label="Fewer images"
+            <IconButton name="minus" size="sm" variant="secondary"
+              label="Fewer images"
               disabled={project.count <= 1}
               onClick={() => change((p) => ({ ...p, count: p.count - 1 }))}
-            >
-              −
-            </button>
-            <span>{project.count}</span>
-            <button
-              aria-label="More images"
+            />
+            <span className="media-count-value">{project.count}</span>
+            <IconButton name="plus" size="sm" variant="secondary"
+              label="More images"
               disabled={project.count >= 24}
               onClick={() =>
                 change((p) => ({
@@ -265,9 +241,7 @@ export default function Properties({
                   media: p.media,
                 }))
               }
-            >
-              +
-            </button>
+            />
           </div>
         </div>
         <p className="sr-only" id="media-reorder-help">
@@ -281,8 +255,9 @@ export default function Properties({
           {Array.from({ length: project.count }, (_, i) => (
             <React.Fragment key={i}>
               {dropGap(i)}
-              <div
-                className={`media-slot ${selected === i ? "selected" : ""}${drag === i ? " is-dragging" : ""}`}
+              <SelectableCard
+                selected={selected === i}
+                className={`media-slot${drag === i ? " is-dragging" : ""}`}
                 onDragOver={(e) => {
                   if (e.dataTransfer.types.includes("Files"))
                     e.preventDefault();
@@ -295,7 +270,7 @@ export default function Properties({
                   }
                 }}
               >
-                <button
+                <Button
                   className="drag-handle"
                   title="Drag to reorder"
                   aria-label={`Reorder slot ${i + 1}`}
@@ -318,9 +293,9 @@ export default function Properties({
                   onDragEnd={cancelDrag}
                   onKeyDown={(e) => handleReorderKey(e, i)}
                 >
-                  ⠿
-                </button>
-                <button
+                  <Icon name="drag" size="var(--icon-size-small)" />
+                </Button>
+                <Button
                   className="media-thumb"
                   aria-label={`Upload media to slot ${i + 1}`}
                   onClick={() => onMedia(i)}
@@ -328,10 +303,10 @@ export default function Properties({
                   {project.media[i]?.src ? (
                     <img src={project.media[i].src} alt="" draggable={false} />
                   ) : (
-                    <Icon name="plus" size="var(--icon-size-md)" />
+                    <Icon name="plus" size="var(--icon-size-default)" />
                   )}
-                </button>
-                <button
+                </Button>
+                <Button
                   className="slot-info"
                   onClick={() => onSelect(selected === i ? -1 : i)}
                 >
@@ -339,9 +314,9 @@ export default function Properties({
                   <span>
                     {project.media[i]?.name || "Drop or click to add"}
                   </span>
-                </button>
+                </Button>
                 {project.media[i] && (
-                  <button
+                  <Button
                     className="remove-media"
                     aria-label={`Clear slot ${i + 1}`}
                     onClick={() =>
@@ -351,31 +326,31 @@ export default function Properties({
                       }))
                     }
                   >
-                    ×
-                  </button>
+                    <Icon name="close" />
+                  </Button>
                 )}
-              </div>
+              </SelectableCard>
             </React.Fragment>
           ))}
           {dropGap(project.count)}
         </div>
-        <button
-          className="subtle-button full"
+        <Button variant="secondary" className="subtle-button full"
           onClick={() =>
             change((p) => ({ ...p, media: p.media.map(() => null) }))
           }
         >
           Clear images
-        </button>
+        </Button>
       </Section>
-      <Section title="TIMING">
-        <Choices
+      <Section title="Loop Duration">
+        <SegmentedControl
           values={[5, 10, 15, 20, 30].map(String)}
           value={String(project.duration)}
           onChange={(v) => change((p) => ({ ...p, duration: +v }))}
         />
         <PropertyControl
           name="duration"
+          hideLabel
           control={{
             label: "Loop duration",
             unit: "s",
@@ -393,16 +368,16 @@ export default function Properties({
         />
       </Section>
       <Section title={project.template.toUpperCase()}>
-        <Choices
+        <SegmentedControl
           values={["Colour", "Gradient", "Image"]}
           value={project.bgMode}
           onChange={(v) => change((p) => ({ ...p, bgMode: v }))}
         />
         {project.bgMode === "Image" ? (
-          <button className="upload-background" onClick={onBackground}>
+          <Button className="upload-background" onClick={onBackground}>
             <Icon name="image" />
             {project.bgImage ? "Replace background" : "Upload background"}
-          </button>
+          </Button>
         ) : (
           <>
             <label className="color-field">
@@ -448,7 +423,9 @@ export default function Properties({
         {slider("perspective")}
         {gapTemplates.has(project.template) && slider("gap")}
         <div className="control-label text-label">Card ratio</div>
-        <Choices
+        <SegmentedControl
+          scrollable
+          label="Card ratio"
           values={["Auto", "Frame", "1:1", "4:3", "3:4", "4:5", "16:9", "9:16"]}
           value={project.cardRatio}
           onChange={(v) => change((p) => ({ ...p, cardRatio: v }))}
@@ -467,15 +444,14 @@ export default function Properties({
         </label>
       </Section>
       <div className="reset-wrap">
-        <button
-          className="subtle-button full"
+        <Button variant="secondary" className="subtle-button full"
           onClick={() => {
             change((p) => resetTemplate(p));
             notify("Template defaults restored");
           }}
         >
           Reset settings
-        </button>
+        </Button>
       </div>
     </aside>
   );

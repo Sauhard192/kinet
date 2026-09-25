@@ -1,3 +1,4 @@
+import Button from "./components/Button.jsx";
 import { normalizeControlValue } from "./engine/controls.js";
 import React, { useEffect, useRef, useState } from "react";
 import Gallery from "./components/Gallery.jsx";
@@ -250,6 +251,13 @@ export default function App() {
     fileRef.current.multiple = typeof target === "number";
     fileRef.current.click();
   };
+  const createShowcase = () => {
+    change(initialProject());
+    clock.current.time = 0;
+    setSelected(-1);
+    setModal(null);
+    notify("New showcase created · Undo to restore the previous project");
+  };
   const saveProject = () => {
     download(
       new Blob([JSON.stringify(projectRef.current, null, 2)], {
@@ -265,23 +273,23 @@ export default function App() {
         <div className="brand">
           <span className="text-display">kinet</span>
         </div>
-        <button
+        <Button
           className="projects-button"
           aria-label="Projects"
           onClick={() => setModal("projects")}
         >
           <Icon name="folder" />
           <span>Projects</span>
-        </button>
+        </Button>
         <div className="history-buttons">
           <IconButton
-            name="undo"
+            variant="secondary" name="undo"
             label="Undo (⌘Z)"
             disabled={historyIndex.current === 0}
             onClick={undo}
           />
           <IconButton
-            name="redo"
+            variant="secondary" name="redo"
             label="Redo (⌘⇧Z)"
             disabled={historyIndex.current === history.current.length - 1}
             onClick={redo}
@@ -308,14 +316,13 @@ export default function App() {
             <i className={saved ? "" : "pending"} />
             {saved ? "Saved locally" : "Unsaved"}
           </span>
-          <button
-            className="primary export-button"
+          <Button variant="primary" className="export-button"
             onClick={() => {
               setModal("export");
             }}
           >
-            <Icon name="download" /> Export
-          </button>
+            <Icon name="export" /> Export
+          </Button>
           <IconButton
             name="help"
             label="Editor help"
@@ -334,12 +341,6 @@ export default function App() {
         onClose={() => setPanel(null)}
       />
       <main className="workspace" aria-label="Editor canvas">
-        <div className="canvas-meta">
-          <span>{project.template}</span>
-          <span>
-            {project.ratio} <i /> {project.count} images
-          </span>
-        </div>
         <Stage
           project={project}
           projectRef={projectRef}
@@ -361,7 +362,7 @@ export default function App() {
               commit,
             )
           }
-          onZoom={(v) => setting("zoom", v)}
+
         />
         <Timeline
           project={project}
@@ -383,34 +384,34 @@ export default function App() {
         notify={notify}
       />
       <nav className="mobile-nav">
-        <button
+        <Button
           className={panel === "templates" ? "active" : ""}
           onClick={() => setPanel(panel === "templates" ? null : "templates")}
         >
           <Icon name="grid" />
           Templates
-        </button>
+        </Button>
         <div className="mobile-history">
           <IconButton
-            name="undo"
+            variant="secondary" name="undo"
             label="Undo"
             disabled={historyIndex.current === 0}
             onClick={undo}
           />
           <IconButton
-            name="redo"
+            variant="secondary" name="redo"
             label="Redo"
             disabled={historyIndex.current === history.current.length - 1}
             onClick={redo}
           />
         </div>
-        <button
+        <Button
           className={panel === "properties" ? "active" : ""}
           onClick={() => setPanel(panel === "properties" ? null : "properties")}
         >
           <Icon name="sliders" />
           Properties
-        </button>
+        </Button>
       </nav>
       <input
         hidden
@@ -457,38 +458,55 @@ export default function App() {
           </p>
           <div className="project-card">
             <div>
-              <strong>{project.name || "Untitled showcase"}</strong>
-              <span>
-                {project.template} · {project.count} slots
-              </span>
+              <span className="text-caption">Current project</span>
+              <div className="project-card-title-row">
+                <strong>{project.name || "Untitled showcase"}</strong>
+                <span>{project.count} {project.count === 1 ? "slot" : "slots"}</span>
+              </div>
             </div>
-            <span className="local-badge">LOCAL</span>
           </div>
-          <button className="primary full large" onClick={saveProject}>
+          <Button variant="primary" size="lg" className="full" onClick={saveProject}>
             <Icon name="save" />
             Save project file
-          </button>
-          <button
-            className="subtle-button full large"
+          </Button>
+          <Button
+            variant="secondary" size="lg" className="subtle-button full"
             onClick={() => importRef.current.click()}
           >
             <Icon name="folder" />
             Open project file
-          </button>
-          <button
-            className="subtle-button full large"
-            onClick={() => {
-              change(initialProject());
-              clock.current.time = 0;
-              setModal(null);
-              notify(
-                "New showcase created · Undo to restore the previous project",
-              );
-            }}
+          </Button>
+          <Button
+            variant="secondary" size="lg" className="subtle-button full"
+            onClick={() => setModal("new-project")}
           >
             <Icon name="plus" />
             New showcase
-          </button>
+          </Button>
+        </Modal>
+      )}
+      {modal === "new-project" && (
+        <Modal title="Save your current project?" onClose={() => setModal("projects")}>
+          <p className="modal-description">
+            Starting a new showcase replaces “{project.name || "Untitled showcase"}”
+            in this browser. Save a project file first to keep your images and settings.
+          </p>
+          <Button
+            variant="primary" size="lg" className="full"
+            onClick={() => {
+              saveProject();
+              createShowcase();
+            }}
+          >
+            <Icon name="save" />
+            Save and create
+          </Button>
+          <Button variant="secondary" size="lg" className="subtle-button full" onClick={createShowcase}>
+            Create without saving
+          </Button>
+          <Button size="lg" className="subtle-button full" onClick={() => setModal("projects")}>
+            Cancel
+          </Button>
         </Modal>
       )}
       {modal === "help" && (

@@ -19,7 +19,7 @@ const definitions = new Map();
 const used = new Set();
 const errors = [];
 for (const { path, text } of sources) {
-  for (const m of text.matchAll(/(--[\w-]+)\s*:/g)) definitions.set(m[1], path);
+  for (const m of text.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)) definitions.set(m[1], path);
   for (const m of text.matchAll(
     /(?:var\(\s*|getPropertyValue\(["'])(--[\w-]+)/g,
   ))

@@ -25,11 +25,12 @@ export default function Timeline({
     <div className="timeline">
       <div className="transport">
         <IconButton
+          variant="primary"
           name={playing ? "pause" : "play"}
           label={playing ? "Pause (Space)" : "Play (Space)"}
           onClick={() => setPlaying(!playing)}
         />
-        <IconButton name="restart" label="Restart" onClick={() => seek(0)} />
+        <IconButton variant="secondary" name="restart" label="Restart" onClick={() => seek(0)} />
         <input
           ref={seekRef}
           aria-label="Playback position"
