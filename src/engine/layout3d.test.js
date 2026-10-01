@@ -4,11 +4,9 @@ import { initialProject, templates } from "./model.js";
 import { layout3d, usesThree } from "./layout3d.js";
 test("all perspective, globe, isometric, carousel and flip templates select Three.js", () => {
   for (const name of [
-    "Showcase Stream",
-    "Card Globe",
+    "Ring Orbit",
     "Sphere Wall",
     "Iso Orbit",
-    "Card Tunnel",
     "Cover Flow",
     "Flip Grid",
     "Deck Peel",

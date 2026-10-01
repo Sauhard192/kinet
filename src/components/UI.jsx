@@ -42,10 +42,10 @@ export function SelectableCard({ as: Element = "div", selected, className = "", 
   );
 }
 
-export function SegmentedControl({ values, items, value, onChange, label, scrollable = false }) {
+export function SegmentedControl({ values, items, value, onChange, label, scrollable = false, compact = false }) {
   const options = items || values.map((entry) => ({ value: entry, label: entry }));
   return (
-    <div className={`choices${scrollable ? " choices--scrollable" : ""}`} role="group" aria-label={label}>
+    <div className={`choices${scrollable ? " choices--scrollable" : ""}${compact ? " choices--compact" : ""}`} role="group" aria-label={label}>
       {options.map((item) => (
         <button type="button"
           key={item.value}

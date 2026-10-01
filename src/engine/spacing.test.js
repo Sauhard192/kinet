@@ -78,7 +78,7 @@ test("larger cards reduce grid and wall density without changing saved slots or 
     "Flip Grid",
     "Sphere Wall",
     "Sphere Cascade",
-    "Totem Wall",
+    "Cylinder Roll",
     "Parallax Totem",
   ]) {
     const p = {
@@ -101,11 +101,9 @@ test("larger cards reduce grid and wall density without changing saved slots or 
 });
 test("rings and globes expand with card size and keep their card count", () => {
   for (const name of [
-    "Showcase Stream",
     "Cover Ring",
     "Cover Ring Vertical",
-    "Card Globe",
-    "Orbit Globe",
+    "Globe Gallery",
     "Photo Orbit",
     "Wheel Spin",
     "Orbit Showcase",

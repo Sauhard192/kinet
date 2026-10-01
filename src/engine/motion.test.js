@@ -71,8 +71,6 @@ test("visually distinct catalog entries do not fall back to identical motion for
 test("dense surfaces repeat media without inventing image slots; tunnel has four perpendicular walls", () => {
   for (const name of [
     "Sphere Wall",
-    "Card Globe",
-    "Card Tunnel",
     "Spiral Stream",
   ]) {
     const p = project(name),
@@ -83,9 +81,6 @@ test("dense surfaces repeat media without inventing image slots; tunnel has four
       name,
     );
   }
-  const cards = motionLayout(project("Card Tunnel"), 2).cards;
-  assert.ok(cards.some((c) => Math.abs(c.rx) > 1));
-  assert.ok(cards.some((c) => Math.abs(c.ry) > 1));
 });
 test("stepped movement has a genuine hold and progresses monotonically through a turn", () => {
   assert.equal(stepped(0.01, 4), stepped(0.05, 4));
@@ -134,17 +129,16 @@ test("flip grid media and orientation remain continuous across the loop seam for
 
 test("3D Tilt rotates the parent composition without changing local card poses", () => {
   for (const name of [
-    "Showcase Stream",
+    "Ring Orbit",
     "Sphere Wall",
     "Sphere Cascade",
-    "Totem Wall",
+    "Cylinder Roll",
     "Cover Ring",
     "Cover Ring Vertical",
     "Flip Grid",
     "Orbit Carousel",
     "Cover Flow Vertical",
-    "Card Globe",
-    "Orbit Globe",
+    "Globe Gallery",
     "Orbit Bloom",
   ]) {
     const p = project(name);

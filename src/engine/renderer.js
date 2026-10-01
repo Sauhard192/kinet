@@ -1,3 +1,4 @@
+import { shadowStyle } from "./shadow.js";
 import { cardAspect, centeredCrop, imageSize } from "./crop.js";
 import { settingsAt } from "./model.js";
 import { motionLayout } from "./motion/index.js";
@@ -22,119 +23,28 @@ function cover(ctx, img, x, y, w, h) {
     img.height * scale,
   );
 }
+const placeholderSources = Array.from({ length: 9 }, (_, index) =>
+  `${import.meta.env.BASE_URL}assets/images/placeholders/placeholder-${String(index + 1).padStart(2, "0")}.png`,
+);
+
 export function sampleCard(index, mono = false) {
-  const key = `sample-${index % 8}-${mono}`;
-  if (cache.has(key)) return cache.get(key);
-  const c = document.createElement("canvas");
-  c.width = 480;
-  c.height = mono ? 480 : 560;
-  const x = c.getContext("2d");
-  const n = index % 8;
-  const colors = [
-    "#dfe3cf",
-    "#333c2f",
-    "#777f4b",
-    "#c1cbb9",
-    "#ececdf",
-    "#2e4145",
-    "#969f7b",
-    "#182d29",
-  ];
-  x.fillStyle = mono
-    ? [
-        "#77797e",
-        "#92949a",
-        "#818388",
-        "#a2a4aa",
-        "#898b90",
-        "#b0b2b7",
-        "#96989d",
-        "#74767c",
-      ][n]
-    : colors[n];
-  x.fillRect(0, 0, 480, 560);
   if (!mono) {
-    x.fillStyle = n % 2 ? "#e4e8d7" : "#303729";
-    x.font = "22px Arial";
-    x.fillText("NORTH / STUDIO", 32, 45);
-    if (n === 0 || n === 4) {
-      for (let a = 0; a < 9; a++) {
-        let theta = (a / 9) * Math.PI * 2;
-        x.beginPath();
-        x.ellipse(
-          240 + Math.cos(theta) * 76,
-          253 + Math.sin(theta) * 76,
-          29,
-          45,
-          theta,
-          0,
-          Math.PI * 2,
-        );
-        x.fill();
-      }
-      x.font = "bold 57px Arial";
-      x.fillText(n === 0 ? "form &" : "beyond", 32, 435);
-      x.fillText(n === 0 ? "feeling." : "ordinary.", 32, 495);
-    } else if (n === 1 || n === 5) {
-      const g = x.createLinearGradient(0, 120, 400, 430);
-      g.addColorStop(0, "#b2c7b7");
-      g.addColorStop(0.5, "#607965");
-      g.addColorStop(1, "#1f3630");
-      x.fillStyle = g;
-      x.fillRect(30, 95, 420, 365);
-      for (let j = 0; j < 7; j++) {
-        x.strokeStyle = "#c2d0b980";
-        x.lineWidth = 2;
-        x.beginPath();
-        x.ellipse(240, 270, 50 + j * 18, 100 + j * 12, -0.45, 0, Math.PI * 2);
-        x.stroke();
-      }
-      x.fillStyle = "#e4e8d7";
-      x.font = "bold 36px Arial";
-      x.fillText("A quieter kind", 30, 505);
-      x.fillText("of bold.", 30, 545);
-    } else if (n === 2 || n === 6) {
-      x.fillStyle = "#e6e8dd";
-      x.fillRect(30, 90, 420, 380);
-      const g = x.createLinearGradient(50, 120, 430, 420);
-      g.addColorStop(0, "#abc0b7");
-      g.addColorStop(0.5, "#677c61");
-      g.addColorStop(1, "#203e32");
-      x.fillStyle = g;
-      x.fillRect(54, 114, 372, 250);
-      for (let j = 0; j < 14; j++) {
-        x.fillStyle = `rgba(220,231,183,${0.1 + (j % 3) * 0.13})`;
-        x.beginPath();
-        x.arc(
-          60 + j * 30,
-          250 + Math.sin(j * 2) * 72,
-          30 + (j % 4) * 10,
-          0,
-          Math.PI * 2,
-        );
-        x.fill();
-      }
-      x.fillStyle = "#303729";
-      x.font = "bold 40px Arial";
-      x.fillText("north ave", 235, 442);
-      x.font = "18px Arial";
-      x.fillText("A NEW PERSPECTIVE", 30, 525);
-    } else {
-      x.fillStyle = "#dce1ca";
-      for (let j = 0; j < 6; j++) {
-        x.beginPath();
-        x.ellipse(240, 270, 170 - j * 22, 170 - j * 22, 0, 0, Math.PI * 2);
-        x.fillStyle = j % 2 ? colors[n] : "#dce1ca";
-        x.fill();
-      }
-      x.fillStyle = n % 2 ? "#e4e8d7" : "#303729";
-      x.font = "bold 50px Arial";
-      x.fillText("Good things", 30, 490);
-      x.fillText("take shape.", 30, 543);
-    }
+    const image = imageFor(placeholderSources[index % placeholderSources.length]);
+    if (image) return image;
   }
-  cache.set(key, c);
-  return c;
+  // Neutral cards remain available for template diagrams and while images load.
+  const key = `sample-neutral-${index % 8}`;
+  if (cache.has(key)) return cache.get(key);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 480;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = [
+    "#77797e", "#92949a", "#818388", "#a2a4aa",
+    "#898b90", "#b0b2b7", "#96989d", "#74767c",
+  ][index % 8];
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  cache.set(key, canvas);
+  return canvas;
 }
 export function cardTexture(project, i, mono) {
   return mono
@@ -150,10 +60,18 @@ export function render(
   { mono = false, selected = -1, hitboxes = [], selectionStyle } = {},
 ) {
   const s = settingsAt(project, time);
+  const shadow = shadowStyle(project, s, width, height);
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = mono ? "#111115" : project.bg;
   if (project.bgMode === "Gradient") {
-    let g = ctx.createLinearGradient(0, 0, width, height);
+    // Canvas coordinates: 0° points right; 90° points down.
+    const angle = (s.gradientAngle ?? Math.atan2(height,width)*180/Math.PI)*Math.PI/180;
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    const extent = (Math.abs(width*dx)+Math.abs(height*dy))/2;
+    const g = ctx.createLinearGradient(
+      width/2-dx*extent, height/2-dy*extent,
+      width/2+dx*extent, height/2+dy*extent,
+    );
     g.addColorStop(0, project.bg);
     g.addColorStop(1, project.bg2);
     ctx.fillStyle = g;
@@ -198,9 +116,10 @@ export function render(
       Math.min(w, h) * Math.min(0.5, s.radius / 100),
     );
     if (project.shadow) {
-      ctx.shadowColor = "#0006";
-      ctx.shadowBlur = w * 0.12;
-      ctx.shadowOffsetY = w * 0.025;
+      ctx.shadowColor = shadow.rgba;
+      ctx.shadowBlur = shadow.blur;
+      ctx.shadowOffsetX = shadow.x;
+      ctx.shadowOffsetY = shadow.y;
       ctx.fillStyle = "#333";
       ctx.fill();
     }
@@ -295,6 +214,7 @@ export function renderOverlay(ctx, width, height, project) {
 
 export async function prepareMedia(project) {
   const sources = [
+    ...placeholderSources,
     ...project.media.map((m) => m?.src),
     project.logo,
     project.bgImage,

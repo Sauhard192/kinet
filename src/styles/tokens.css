@@ -13,6 +13,7 @@
   --neutral-950: #111111;
   --red-700: #b42332;
   --amber-100: #ffe5c7;
+  --amber-500: #f9aa00;
   --amber-600: #e58210;
   --amber-800: #765314;
   --alpha-backdrop: #17171766;
@@ -98,7 +99,9 @@
   --action-primary-hover: var(--neutral-850);
   --action-accent: var(--neutral-950);
   --feedback-danger: var(--red-700);
+  --icon-warning: var(--amber-500);
   --feedback-warning: var(--amber-800);
+  --surface-banner-action-hover: color-mix(in srgb, var(--neutral-950) 8%, transparent);
   --surface-warning: var(--amber-100);
   --text-on-warning: var(--amber-600);
   --feedback-success: var(--neutral-950);
@@ -128,10 +131,12 @@
   --radius-panel: var(--curve-16);
   --radius-pill: 999px;
   --radius-round: 50%;
-  --shadow-canvas: 0 12px 32px var(--alpha-shadow);
+
+  --shadow-canvas: 0 2px 8px var(--alpha-shadow), 0 12px 32px var(--alpha-shadow);
   --shadow-control: 0 1px 3px var(--alpha-shadow);
   --shadow-dialog: 0 24px 80px var(--alpha-backdrop);
   --shadow-toast: 0 8px 32px var(--alpha-shadow);
+  
   --z-index-raised: 3;
   --z-index-toast: 8;
 

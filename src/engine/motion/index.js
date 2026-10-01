@@ -2,20 +2,20 @@ import sourceDefaults from "../templateDefaults.json" with { type: "json" };
 import { settingsAt, ratios, templates } from "../model.js";
 import { mod, TAU } from "./math.js";
 import * as depth from "./depth.js";
+import { curvedParallax } from "./curvedParallax.js";
+import { cylinderRoll } from "./cylinder.js";
 import * as orbit from "./orbits.js";
 import * as scene from "./scenes.js";
 import * as flat from "./flat.js";
 
 // Explicit per-template dispatch: no fallback to a generic animation family.
 export const motions = {
-  "Showcase Stream": [depth.showcase, "three"],
-  "Sphere Wall": [(e) => depth.sphereWall(e), "three"],
-  "Card Globe": [(e) => depth.globe(e), "three"],
-  "Orbit Globe": [(e) => depth.globe(e, true), "three"],
-  "Sphere Cascade": [(e) => depth.sphereWall(e, "cascade"), "three"],
-  "Totem Wall": [(e) => depth.sphereWall(e, "totem"), "three"],
-  "Parallax Totem": [depth.parallaxTotem, "three"],
-  "Card Tunnel": [depth.tunnel, "three"],
+  "Ring Orbit": [depth.ringOrbit, "three"],
+  "Sphere Wall": [depth.curvedWall, "three"],
+  "Globe Gallery": [depth.orbitGlobe, "three"],
+  "Sphere Cascade": [depth.sphereCascade, "three"],
+  "Cylinder Roll": [cylinderRoll, "three"],
+  "Curved Parallax": [curvedParallax, "three"],
   "Spiral Stream": [depth.spiral, "three"],
   "Depth Stack Scroll": [depth.depthScroll, "three"],
   "Cover Ring": [(e) => depth.coverRing(e), "three"],
@@ -79,8 +79,7 @@ const compositionTilt = new Set([
       ["ring", "vertical", "wall", "grid", "flip", "pop"].includes(t.kind),
     )
     .map((t) => t.name),
-  "Card Globe",
-  "Orbit Globe",
+  "Globe Gallery",
   "Orbit Bloom",
 ]);
 export function motionLayout(project, time, { aspectFor } = {}) {
@@ -104,7 +103,10 @@ export function motionLayout(project, time, { aspectFor } = {}) {
     );
   });
   const ratio = Math.min(...aspects);
-  const size = Math.max(0.01, (s.cardSize / 10) * (1 - s.padding / 150));
+  // Padding is a 2D-only control; old 3D saved values remain loadable but inert.
+  const padding = entry[1] === "three" ? 0 : s.padding;
+  const referencePadding = entry[1] === "three" ? 0 : (ref.padding || 6);
+  const size = Math.max(0.01, (s.cardSize / 10) * (1 - padding / 150));
   const fw = 10 * Math.max(1, aspect),
     fh = 10 * Math.max(1, 1 / aspect);
   const e = {
@@ -125,12 +127,12 @@ export function motionLayout(project, time, { aspectFor } = {}) {
   e.width = (w) =>
     Math.max(
       0.001,
-      (w * (s.cardSize / (ref.cardSize || 21)) * (1 - s.padding / 150)) /
-        (1 - (ref.padding || 6) / 150),
+      (w * (s.cardSize / (ref.cardSize || 21)) * (1 - padding / 150)) /
+        (1 - referencePadding / 150),
     );
   e.fitWidth = Math.max(
     0.05,
-    Math.min(fw, fh * ratio) * (1 - (s.padding / 100) * 2),
+    Math.min(fw, fh * ratio) * (1 - (padding / 100) * 2),
   );
   e.pose = (i, v = {}) => ({
     i: mod(i, Math.max(1, e.n)),
@@ -156,7 +158,7 @@ export function motionLayout(project, time, { aspectFor } = {}) {
   });
   e.add = (i, v) => e.cards.push(e.pose(i, v));
   if (e.n > 0) entry[0](e);
-  if (compositionTilt.has(project.template)) {
+  if (!["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax", "Globe Gallery"].includes(project.template) && compositionTilt.has(project.template)) {
     const angle = (-s.tilt * Math.PI) / 180;
     if (entry[1] === "three") {
       // Three.js applies this parent rotation to positions and card faces together.
@@ -175,6 +177,7 @@ export function motionLayout(project, time, { aspectFor } = {}) {
   }
   return {
     cards: e.cards,
+    occluder: e.occluder,
     size,
     ratio,
     settings: s,

@@ -9,14 +9,12 @@ export const groups = [
   {
     name: "3D & PERSPECTIVE",
     items: [
-      ["Showcase Stream", "ring"],
+      ["Ring Orbit", "ring"],
       ["Sphere Wall", "wall"],
-      ["Card Globe", "globe"],
-      ["Orbit Globe", "orbit"],
+      ["Globe Gallery", "orbit"],
       ["Sphere Cascade", "wall"],
-      ["Totem Wall", "wall"],
-      ["Parallax Totem", "parallax"],
-      ["Card Tunnel", "tunnel"],
+      ["Cylinder Roll", "wall"],
+      ["Curved Parallax", "parallax"],
       ["Spiral Stream", "spiral"],
       ["Depth Stack Scroll", "depth"],
       ["Cover Ring", "ring"],
@@ -137,6 +135,7 @@ export const templateFields = [
   "bgImage",
   "cardRatio",
   "shadow",
+  "shadowColor",
   "settings",
   "texts",
   "logo",
@@ -160,13 +159,9 @@ export function templateDefaults(name) {
     bg2: "#353941",
     bgMode: "Colour",
     bgImage: null,
-    cardRatio:
-      p.cardAspect === "auto"
-        ? "Auto"
-        : p.cardAspect === "frame"
-          ? "Frame"
-          : p.cardAspect || "Auto",
+    cardRatio: "1:1",
     shadow: p.shadowEnabled || false,
+    shadowColor: "#000000",
     settings,
     texts: [],
     logo: null,
@@ -176,8 +171,8 @@ export function templateDefaults(name) {
 export const initialProject = () => ({
   version: 2,
   name: "Untitled showcase",
-  template: "Showcase Stream",
-  ...templateDefaults("Showcase Stream"),
+  template: "Ring Orbit",
+  ...templateDefaults("Ring Orbit"),
   media: [],
   templateStates: {},
 });
@@ -234,14 +229,123 @@ export function valueAt(points, time, fallback) {
 // Keyframing is disabled for preview and every export renderer.
 // Legacy keyframe data remains valid but never changes the current settings.
 export function settingsAt(project) {
-  return Object.fromEntries(
+  const settings = Object.fromEntries(
     Object.entries(project.settings).map(([k, v]) => [
       k,
       normalizeControlValue(project.template, k, v),
     ]),
   );
+  // Sphere cameras are fixed; retain legacy saved fields only for compatibility.
+  if (["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template)) {
+    settings.perspective = 18;
+  }
+  return settings;
 }
 export function validateProject(p) {
+  // Older projects used a corner-to-corner gradient. Preserve that direction.
+  if (p?.settings && p.settings.gradientAngle === undefined && ratios[p.ratio]) {
+    p = { ...p, settings: { ...p.settings,
+      gradientAngle: Math.atan2(1,ratios[p.ratio])*180/Math.PI,
+    } };
+  }
+  const migrateParallax = (old) => ({ ...old, settings: { ...old.settings, tiltZ: -(old.settings?.tilt ?? 0), direction: 1, curvature: 20 } });
+  if (p?.template === "Parallax Totem") p = { ...migrateParallax(p), template: "Curved Parallax" };
+  if (p?.templateStates?.["Parallax Totem"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Curved Parallax"] ??= migrateParallax(templateStates["Parallax Totem"]);
+    delete templateStates["Parallax Totem"];
+    p = { ...p, templateStates };
+  }
+
+  // Retain older Curved Parallax projects after narrowing its curvature range.
+  if (p?.template === "Curved Parallax" && Number.isFinite(p.settings?.curvature)) {
+    const limit = (v) => Math.max(-150, Math.min(75, v));
+    p = { ...p, settings: { ...p.settings, curvature: limit(p.settings.curvature) },
+      keyframes: { ...p.keyframes, ...(p.keyframes?.curvature ? {
+        curvature: p.keyframes.curvature.map((frame) => ({ ...frame, value: limit(frame.value) })),
+      } : {}) } };
+  }
+
+  if (p?.template === "Curved Parallax" && Number.isFinite(p.settings?.scatter)) {
+    const limit = (v) => Math.max(0, Math.min(30, v));
+    p = { ...p, settings: { ...p.settings, scatter: limit(p.settings.scatter) },
+      keyframes: { ...p.keyframes, ...(Array.isArray(p.keyframes?.scatter) ? {
+        scatter: p.keyframes.scatter.map((frame) => ({ ...frame, value: limit(frame.value) })),
+      } : {}) } };
+  }
+
+  // Retired tunnel projects retain their media/settings using Spiral Stream.
+  if (p?.template === "Card Tunnel") p = { ...p, template: "Spiral Stream" };
+  if (p?.templateStates?.["Card Tunnel"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Spiral Stream"] ??= templateStates["Card Tunnel"];
+    delete templateStates["Card Tunnel"];
+    p = { ...p, templateStates };
+  }
+
+  if (p?.template === "Totem Wall") {
+    p = { ...p, template: "Cylinder Roll", settings: { ...p.settings, tiltZ: -(p.settings?.tilt ?? 0), direction: 1, cylinderSize: 80 } };
+  }
+  if (p?.templateStates?.["Totem Wall"]) {
+    const templateStates = { ...p.templateStates };
+    const old = templateStates["Totem Wall"];
+    templateStates["Cylinder Roll"] ??= { ...old, settings: { ...old.settings, tiltZ: -(old.settings?.tilt ?? 0), direction: 1, cylinderSize: 80 } };
+    delete templateStates["Totem Wall"];
+    p = { ...p, templateStates };
+  }
+
+  // Preserve active and inactive settings saved under the previous name.
+  if (p?.template === "Orbit Globe") p = { ...p, template: "Globe Gallery" };
+  if (p?.templateStates?.["Orbit Globe"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Globe Gallery"] ??= templateStates["Orbit Globe"];
+    delete templateStates["Orbit Globe"];
+    p = { ...p, templateStates };
+  }
+
+  // Retired template: keep old files loadable using the remaining globe motion.
+  if (p?.template === "Card Globe") p = { ...p, template: "Globe Gallery" };
+  if (p?.templateStates?.["Card Globe"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Globe Gallery"] ??= templateStates["Card Globe"];
+    delete templateStates["Card Globe"];
+    p = { ...p, templateStates };
+  }
+
+  if (p?.template === "Globe Gallery" && p.settings) {
+    // Bring older saved values into the template-specific size ranges.
+    const settings = { ...p.settings };
+    if (Number.isFinite(settings.cardSize)) settings.cardSize = Math.max(10, Math.min(25, settings.cardSize));
+    if (Number.isFinite(settings.globeSize)) settings.globeSize = Math.max(50, settings.globeSize);
+    p = { ...p, settings };
+  }
+  if (p?.template === "Globe Gallery" && p.settings && p.settings.rowTilt === undefined) {
+    p = { ...p, settings: { ...p.settings, rowTilt: p.settings.tilt ?? 30, globeSize: p.settings.globeSize ?? 50 } };
+  }
+  if (p?.template === "Sphere Cascade" && p.settings && p.settings.cascadeVersion !== 1) {
+    p = { ...p, settings: { ...p.settings, curvature: 65, direction: 1, tiltZ: -(p.settings.tilt ?? 0), cascadeVersion: 1 } };
+  }
+  if (p?.template === "Sphere Wall" && p.settings && p.settings.curvature === undefined) {
+    p = { ...p, settings: { ...p.settings, curvature: 65, direction: -1, tiltX: 0, tiltZ: -(p.settings.tilt ?? 0) } };
+  }
+  if (p?.settings && p.settings.tiltZ === undefined && p.settings.tiltY !== undefined) {
+    p = { ...p, settings: { ...p.settings, tiltZ: p.settings.tiltY } };
+  }
+  // Preserve legacy orientation when migrating the template name.
+  if (p?.template === "Showcase Stream") {
+    const settings = { ...p.settings };
+    settings.tiltX ??= Math.asin(Math.max(-0.95, Math.min(0.95, (settings.opening ?? 55) / 100))) * 180 / Math.PI;
+    settings.tiltY ??= 0;
+    p = { ...p, template: "Ring Orbit", settings };
+  }
+  if (p?.templateStates?.["Showcase Stream"]) {
+    const templateStates = { ...p.templateStates };
+    const legacy = validateProject({ ...p, ...templateStates["Showcase Stream"], template: "Showcase Stream", templateStates: {} });
+    templateStates["Ring Orbit"] ??= templateSnapshot(legacy);
+    delete templateStates["Showcase Stream"];
+    p = { ...p, templateStates };
+  }
+
   if (
     !p ||
     ![1, 2].includes(p.version) ||

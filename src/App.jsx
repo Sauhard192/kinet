@@ -1,4 +1,8 @@
+import { importImages, uploadSlots } from "./engine/mediaImport.js";
 import Button from "./components/Button.jsx";
+import Brand from "./components/Brand.jsx";
+import ProjectsPage from "./components/ProjectsPage.jsx";
+import { libraryInitialized, markLibraryInitialized, listProjects, putProject, removeProject, activeProjectId, setActiveProjectId, projectBytes, PROJECT_STORAGE_LIMIT } from "./engine/projectLibrary.js";
 import { normalizeControlValue } from "./engine/controls.js";
 import React, { useEffect, useRef, useState } from "react";
 import Gallery from "./components/Gallery.jsx";
@@ -64,7 +68,28 @@ export default function App() {
       delete root.dataset.focusInput;
     };
   }, []);
+  const [upload, setUpload] = useState(null);
+  const uploadRun = useRef(null);
+  const pickerProject = useRef(null);
+  useEffect(() => () => { uploadRun.current = null; }, []);
   const [project, setProject] = useState(load);
+  const saveReturnModal = useRef(null);
+  const [view, setView] = useState("editor");
+  const [records, setRecords] = useState([]);
+  const recordsRef = useRef([]), currentId = useRef(null);
+  const [libraryReady, setLibraryReady] = useState(false);
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const [libraryError, setLibraryError] = useState("");
+  const [storageNoticeHidden, setStorageNoticeHidden] = useState(false);
+  useEffect(() => {
+    setStorageNoticeHidden(false);
+    if (!libraryError) return;
+    const timer = setTimeout(() => setStorageNoticeHidden(true), 10000);
+    return () => clearTimeout(timer);
+  }, [libraryError]);
+  const projectsMenu = useRef(null);
+  const updateRecords = (rows) => { recordsRef.current = rows; setRecords(rows); };
+
   const projectRef = useRef(project);
   const history = useRef([project]);
   const historyIndex = useRef(0);
@@ -94,6 +119,11 @@ export default function App() {
     const next = rememberTemplate(
       typeof fn === "function" ? fn(projectRef.current) : fn,
     );
+    const used = recordsRef.current.reduce((sum, row) => sum + (row.id === currentId.current ? 0 : row.bytes), 0);
+    if (used + projectBytes(next) > PROJECT_STORAGE_LIMIT) {
+      const message = "Not enough storage. Delete a project or use fewer images.";
+      setLibraryError(message); notify(message); return;
+    }
     projectRef.current = next;
     setProject(next);
     setSaved(false);
@@ -160,25 +190,120 @@ export default function App() {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, []);
+  const installProject = (id, next) => {
+    currentId.current = id;
+    setActiveProjectId(id);
+    projectRef.current = next;
+    setProject(next);
+    history.current = [next]; historyIndex.current = 0;
+    refreshHistory((n) => n + 1);
+    clock.current.time = 0; setSelected(-1); setPanel(null); setModal(null);
+    setSaved(true);
+  };
   useEffect(() => {
-    if (clock.current.time > project.duration)
-      clock.current.time = project.duration;
-    const t = setTimeout(() => {
+    let cancelled = false;
+    (async () => {
       try {
-        localStorage.setItem(STORAGE, JSON.stringify(project));
-        setSaved(true);
-      } catch {
-        setSaved(false);
+        let rows = await listProjects();
+        if (!rows.length && !(await libraryInitialized())) {
+          const migrated = await putProject("initial-project", projectRef.current, { touch: false });
+          rows = [migrated];
+        }
+        await markLibraryInitialized();
+        if (cancelled) return;
+        if (!rows.length) {
+          updateRecords([]); installProject(null, initialProject());
+          setView("projects"); setLibraryReady(true); return;
+        }
+        const active = rows.find((row) => row.id === activeProjectId()) || [...rows].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+        updateRecords(rows);
+        installProject(active.id, validateProject(active.project));
+        setLibraryReady(true);
+      } catch (err) {
+        if (!cancelled) { setLibraryError(err.message); setSaved(false); }
       }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  const persistCurrent = async () => {
+    if (!libraryReady) throw Error("Storage unavailable. Download your project to keep your changes.");
+    if (!currentId.current) return;
+    const id = currentId.current, next = projectRef.current;
+    const existing = recordsRef.current.find((row) => row.id === id);
+    if (existing && JSON.stringify(existing.project) === JSON.stringify(next)) { setSaved(true); return; }
+    await putProject(id, next);
+    updateRecords(await listProjects());
+    if (currentId.current === id && projectRef.current === next) setSaved(true);
+  };
+  useEffect(() => {
+    if (clock.current.time > project.duration) clock.current.time = project.duration;
+    if (!libraryReady || view !== "editor" || !currentId.current) return;
+    setSaved(false);
+    const t = setTimeout(() => {
+      persistCurrent().then(() => { setLibraryError(""); }).catch((err) => {
+        setSaved(false); setLibraryError(err.message);
+      });
     }, 700);
     return () => clearTimeout(t);
-  }, [project]);
+  }, [project, libraryReady, view]);
+  useEffect(() => {
+    if (!libraryReady) return;
+    const flush = () => { if (document.visibilityState === "hidden") persistCurrent().catch(() => {}); };
+    const warn = (event) => { if (!saved) { event.preventDefault(); event.returnValue = ""; } };
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("beforeunload", warn);
+    return () => { document.removeEventListener("visibilitychange", flush); window.removeEventListener("beforeunload", warn); };
+  }, [libraryReady, saved]);
+  const libraryAction = async (action) => {
+    if (libraryBusy) return;
+    setLibraryBusy(true); setLibraryError("");
+    try { await action(); }
+    catch (err) { setLibraryError(err.message); notify(err.message); }
+    finally { setLibraryBusy(false); }
+  };
+  const showProjects = () => libraryAction(async () => {
+    try { await persistCurrent(); } catch (err) { setLibraryError(err.message); }
+    setView("projects"); setModal(null); setPlaying(false);
+  });
+  const openProject = (id) => libraryAction(async () => {
+    if (id !== currentId.current) {
+      await persistCurrent();
+      const row = recordsRef.current.find((item) => item.id === id);
+      installProject(id, validateProject(row.project));
+    }
+    setView("editor");
+  });
+  const addProject = async (next) => {
+    await persistCurrent();
+    const id = crypto.randomUUID();
+    await putProject(id, next);
+    updateRecords(await listProjects());
+    installProject(id, next); setView("editor");
+  };
+  const renameProject = async (id, name) => {
+    const row = recordsRef.current.find((item) => item.id === id);
+    await putProject(id, { ...(id === currentId.current ? projectRef.current : row.project), name });
+    updateRecords(await listProjects());
+    if (id === currentId.current) {
+      const next = { ...projectRef.current, name };
+      installProject(id, next);
+    }
+  };
+  const deleteProject = async (id) => {
+    await removeProject(id);
+    updateRecords(await listProjects());
+    if (id === currentId.current) installProject(null, initialProject());
+  };
+  const downloadProject = (data) => {
+    download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `${data.name || "showcase"}.kinet.json`);
+    notify("Project file saved");
+  };
   useEffect(() => {
     function key(e) {
       if (
         ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) ||
         e.target.isContentEditable ||
-        modal
+        modal || upload || view !== "editor" || !libraryReady
       )
         return;
       if (e.code === "Space") {
@@ -195,68 +320,68 @@ export default function App() {
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
-        saveProject();
+        requestSaveProject();
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal]);
-  const readFiles = async (files, target) => {
+  }, [modal, upload, view, libraryReady]);
+  const cancelUpload = () => {
+    uploadRun.current = null;
+    setUpload(null);
+  };
+  const runUpload = async (request, replace = false) => {
+    if (uploadRun.current) return;
+    const token = {};
+    uploadRun.current = token;
+    const { files, target, base } = request;
+    const cancelled = () => uploadRun.current !== token || projectRef.current !== base;
+    const slots = uploadSlots(base,target,replace);
+    setUpload({stage:"processing", current:0, total:files.length});
     try {
-      const list = Array.from(files).slice(0, 24);
-      if (!list.length) return;
-      const media = await Promise.all(
-        list.map(
-          (file) =>
-            new Promise((resolve, reject) => {
-              if (!file.type.startsWith("image/"))
-                return reject(
-                  Error("Please choose an image (PNG, JPG, SVG, WebP or GIF)."),
-                );
-              if (file.size > 10 * 1024 * 1024)
-                return reject(Error("Choose images smaller than 10 MB."));
-              const reader = new FileReader();
-              reader.onload = () =>
-                resolve({ src: reader.result, name: file.name });
-              reader.onerror = () =>
-                reject(Error("This image could not be read."));
-              reader.readAsDataURL(file);
-            }),
-        ),
-      );
-      change((p) => {
-        if (target === "background")
-          return { ...p, bgImage: media[0].src, bgMode: "Image" };
-        const arr = [...p.media];
-        media.forEach((m, j) => {
-          if (target + j < 24) arr[target + j] = m;
-        });
-        return {
-          ...p,
-          media: arr,
-          count: Math.max(p.count, Math.min(24, target + media.length)),
-        };
+      const result = await importImages(files,slots.length,{
+        cancelled,
+        progress:(current,total)=> { if (!cancelled()) setUpload({stage:"processing",current,total}); },
       });
-      notify(media.length > 1 ? `${media.length} images added` : "Image added");
-    } catch (e) {
-      notify(e.message);
-    }
+      if (cancelled() || !result) {
+        if (uploadRun.current === token) { setUpload(null); notify("Upload cancelled because the project changed. Please try again."); }
+        return;
+      }
+      const { media, failures, skipped, total } = result;
+      let replaced = 0;
+      if (media.length) {
+        const arr = replace ? Array(Math.max(base.count,media.length)).fill(null) : [...base.media];
+        media.forEach((item,i)=> { if (base.media[slots[i]]) replaced++; arr[slots[i]]=item; });
+        change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" } : {
+          ...base,media:arr,count:Math.max(base.count,...slots.slice(0,media.length).map((i)=>i+1)),
+        });
+      }
+      setUpload({stage:"result", total, uploaded:media.length, replaced, replace, failures, skipped});
+    } catch (error) {
+      if (uploadRun.current === token) { setUpload(null); notify(error.message); }
+    } finally { if (uploadRun.current === token) uploadRun.current=null; }
+  };
+  const readFiles = (files, target, base = projectRef.current) => {
+    if (uploadRun.current || upload?.stage === "choice") return;
+    const list=Array.from(files);
+    if (!list.length) return;
+    if (base !== projectRef.current) { notify("The project changed. Please select your images again."); return; }
+    const request={files:list,target,base};
+    if (target === "bulk" && base.media.some(Boolean)) setUpload({stage:"choice",request});
+    else runUpload(request);
   };
   const chooseMedia = (target, files) => {
-    if (files) {
-      readFiles(files, target);
-      return;
-    }
-    uploadTarget.current = target;
-    fileRef.current.multiple = typeof target === "number";
+    if (uploadRun.current || upload?.stage === "choice") return;
+    if (files) { readFiles(files,target); return; }
+    pickerProject.current=projectRef.current;
+    uploadTarget.current=target;
+    fileRef.current.multiple=target!=="background";
     fileRef.current.click();
   };
-  const createShowcase = () => {
-    change(initialProject());
-    clock.current.time = 0;
-    setSelected(-1);
-    setModal(null);
-    notify("New showcase created · Undo to restore the previous project");
+  const createShowcase = () => libraryAction(() => addProject(initialProject()));
+  const requestSaveProject = () => {
+    saveReturnModal.current = modal;
+    setModal("save-project");
   };
   const saveProject = () => {
     download(
@@ -268,19 +393,47 @@ export default function App() {
     notify("Project file saved");
   };
   return (
-    <div className={`editor ${panel ? "show-" + panel : ""}`}>
+    <div className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}`}>
+      {!libraryReady && !libraryError && <div className="library-loading" role="status">Opening your project…</div>}
+      {view === "projects" ? <ProjectsPage records={records} currentId={currentId.current} onDismissError={() => setLibraryError("")}
+        busy={libraryBusy || !libraryReady} error={libraryError}
+        onNew={createShowcase} onImport={() => importRef.current.click()} onOpen={openProject}
+        onRename={renameProject} onDelete={deleteProject} onDownload={downloadProject}
+        onDuplicate={(id) => libraryAction(async () => {
+          const row = recordsRef.current.find((item) => item.id === id);
+          await putProject(crypto.randomUUID(), { ...row.project, name: `${row.project.name || "Untitled showcase"} copy` });
+          updateRecords(await listProjects());
+        })} /> : <>
       <header className="topbar">
-        <div className="brand">
-          <span className="text-display">kinet</span>
+        <Brand />
+        <span className="topbar-separator" aria-hidden="true" />
+        <IconButton
+          name="home"
+          label="All Projects"
+          disabled={libraryBusy || !libraryReady}
+          onClick={showProjects}
+        />
+        <span className="topbar-separator" aria-hidden="true" />
+        <div className="projects-dropdown">
+          <Button className="projects-button" aria-label="Projects" popoverTarget="projects-navigation" aria-haspopup="true">
+            <Icon name="folder" /><span>Projects</span><Icon name="chevron" />
+          </Button>
+          <div id="projects-navigation" ref={projectsMenu} popover="auto" className="project-nav-menu project-menu-items"
+            onToggle={(e) => {
+              if (e.newState !== "open") return;
+              const box = e.currentTarget.parentElement.getBoundingClientRect();
+              e.currentTarget.style.left = `${box.left}px`;
+              e.currentTarget.style.top = `${box.bottom + 8}px`;
+            }}
+            onClick={() => projectsMenu.current.hidePopover()}>
+            <Button disabled={libraryBusy || !libraryReady} onClick={createShowcase}><Icon name="plusSquare" />New project</Button>
+            <Button onClick={requestSaveProject}><Icon name="save" />Save project file</Button>
+            <Button onClick={() => setModal("export")}><Icon name="export" />Export video</Button>
+            <div className="project-nav-separator" role="separator" />
+            <Button onClick={showProjects}><Icon name="home" />All projects</Button>
+          </div>
         </div>
-        <Button
-          className="projects-button"
-          aria-label="Projects"
-          onClick={() => setModal("projects")}
-        >
-          <Icon name="folder" />
-          <span>Projects</span>
-        </Button>
+        <span className="topbar-separator" aria-hidden="true" />
         <div className="history-buttons">
           <IconButton
             variant="secondary" name="undo"
@@ -302,7 +455,13 @@ export default function App() {
           onChange={(e) =>
             change((p) => ({ ...p, name: e.target.value }), false)
           }
-          onBlur={() => change((p) => p)}
+          onBlur={() => change((p) => ({ ...p, name: p.name?.trim() || "Untitled showcase" }))}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
         />
         <div className="header-actions">
           <span
@@ -316,6 +475,13 @@ export default function App() {
             <i className={saved ? "" : "pending"} />
             {saved ? "Saved locally" : "Unsaved"}
           </span>
+          <Button variant="secondary" className="save-button"
+            aria-label="Save project file"
+            title="Save project file"
+            onClick={requestSaveProject}
+          >
+            <Icon name="save" /><span>Save</span>
+          </Button>
           <Button variant="primary" className="export-button"
             onClick={() => {
               setModal("export");
@@ -330,6 +496,7 @@ export default function App() {
           />
         </div>
       </header>
+      {libraryError && !storageNoticeHidden && <div className="editor-storage-notice" role="alert"><span>{libraryError}</span> <Button onClick={saveProject}>Save project file</Button> <Button onClick={showProjects}>All projects</Button><IconButton name="close" label="Dismiss warning" onClick={() => setStorageNoticeHidden(true)} /></div>}
       <Gallery
         current={project.template}
         onSelect={(name) => {
@@ -413,13 +580,14 @@ export default function App() {
           Properties
         </Button>
       </nav>
+      </>}
       <input
         hidden
         ref={fileRef}
         type="file"
         accept="image/*"
         onChange={(e) => {
-          readFiles(e.target.files, uploadTarget.current);
+          readFiles(e.target.files, uploadTarget.current, pickerProject.current);
           e.target.value = "";
         }}
       />
@@ -429,20 +597,50 @@ export default function App() {
         type="file"
         accept=".json,.kinet.json"
         onChange={async (e) => {
-          try {
-            const p = validateProject(
-              JSON.parse(await e.target.files[0].text()),
-            );
-            change(p);
-            clock.current.time = 0;
-            notify("Project opened");
-            setModal(null);
-          } catch (err) {
-            notify(err.message);
-          }
+          const file = e.target.files?.[0];
           e.target.value = "";
+          if (!file) return;
+          await libraryAction(async () => {
+            if (file.size > PROJECT_STORAGE_LIMIT) throw Error("This project file exceeds the 100 MB storage limit.");
+            const next = validateProject(JSON.parse(await file.text()));
+            await addProject(next);
+            notify("Project imported");
+          });
         }}
       />
+
+      {upload && <Modal className="project-action-dialog bulk-upload-dialog" title={upload.stage === "choice" ? "Upload images" : upload.stage === "processing" ? "Uploading images" : "Upload complete"} onClose={cancelUpload}>
+        {upload.stage === "choice" && <>
+          <p className="modal-description">Keep your existing images and fill available slots, or replace the shared image library with this batch?</p>
+          <div className="modal-actions modal-actions--stacked">
+          <Button variant="primary" size="lg" className="full" onClick={()=>runUpload(upload.request)}>Keep existing &amp; add</Button>
+          <Button variant="secondary" size="lg" className="full" onClick={()=>runUpload(upload.request,true)}>Replace existing</Button>
+          <Button size="lg" className="full" onClick={cancelUpload}>Cancel</Button>
+          </div>
+        </>}
+        {upload.stage === "processing" && <>
+          <p role="status" className="modal-description">Processing {upload.current} of {upload.total} files…</p>
+          <div className="modal-actions modal-actions--stacked">
+            <Button variant="secondary" size="lg" className="full" onClick={cancelUpload}>Cancel upload</Button>
+          </div>
+        </>}
+        {upload.stage === "result" && <>
+          <p role="status" className="modal-description">Uploaded {upload.uploaded} of {upload.total} images.
+            {upload.uploaded>0 && (upload.replace ? " Replaced the existing image library." : ` Added ${upload.uploaded-upload.replaced}; replaced ${upload.replaced}.`)}
+            {!upload.uploaded && " Your project was left unchanged."}
+          </p>
+          {(upload.skipped>0 || upload.failures.length>0) && <p className="bulk-upload-warning" role="status">
+            {upload.skipped>0 && `Skipped ${upload.skipped} files because the 24-slot limit was reached.`}
+            {upload.skipped>0 && upload.failures.length>0 && " "}
+            {upload.failures.length>0 && `Could not import ${upload.failures.length} files. See the details below.`}
+          </p>}
+          {upload.failures.length>0 && <details className="bulk-upload-failures"><summary>Files not imported</summary><ul>{upload.failures.map((failure,i)=><li key={i}>{failure}</li>)}</ul></details>}
+          {libraryError && <p className="bulk-upload-warning" role="alert">Changes could not be saved locally. {libraryError}</p>}
+          <div className="modal-actions modal-actions--stacked">
+          <Button variant="primary" size="lg" className="full" onClick={cancelUpload}>Done</Button>
+          </div>
+        </>}
+      </Modal>}
       {modal === "export" && (
         <ExportModal
           project={project}
@@ -450,61 +648,20 @@ export default function App() {
           onStart={() => setPlaying(false)}
         />
       )}
-      {modal === "projects" && (
-        <Modal title="Your local project" onClose={() => setModal(null)}>
+      {modal === "save-project" && (
+        <Modal title="Save project file?" onClose={() => setModal(saveReturnModal.current)}>
           <p className="modal-description">
-            Your current showcase is saved in this browser. Save a project file
-            to keep a backup, including your images and template settings.
+            Download “{project.name || "Untitled showcase"}” as a project file,
+            including your images and settings. You can open it later to continue editing.
           </p>
-          <div className="project-card">
-            <div>
-              <span className="text-caption">Current project</span>
-              <div className="project-card-title-row">
-                <strong>{project.name || "Untitled showcase"}</strong>
-                <span>{project.count} {project.count === 1 ? "slot" : "slots"}</span>
-              </div>
-            </div>
-          </div>
-          <Button variant="primary" size="lg" className="full" onClick={saveProject}>
-            <Icon name="save" />
-            Save project file
+          <Button variant="primary" size="lg" className="full" onClick={() => {
+            saveProject();
+            setModal(saveReturnModal.current);
+          }}>
+            <Icon name="save" /> Save project file
           </Button>
-          <Button
-            variant="secondary" size="lg" className="subtle-button full"
-            onClick={() => importRef.current.click()}
-          >
-            <Icon name="folder" />
-            Open project file
-          </Button>
-          <Button
-            variant="secondary" size="lg" className="subtle-button full"
-            onClick={() => setModal("new-project")}
-          >
-            <Icon name="plus" />
-            New showcase
-          </Button>
-        </Modal>
-      )}
-      {modal === "new-project" && (
-        <Modal title="Save your current project?" onClose={() => setModal("projects")}>
-          <p className="modal-description">
-            Starting a new showcase replaces “{project.name || "Untitled showcase"}”
-            in this browser. Save a project file first to keep your images and settings.
-          </p>
-          <Button
-            variant="primary" size="lg" className="full"
-            onClick={() => {
-              saveProject();
-              createShowcase();
-            }}
-          >
-            <Icon name="save" />
-            Save and create
-          </Button>
-          <Button variant="secondary" size="lg" className="subtle-button full" onClick={createShowcase}>
-            Create without saving
-          </Button>
-          <Button size="lg" className="subtle-button full" onClick={() => setModal("projects")}>
+          <Button variant="secondary" size="lg" className="subtle-button full"
+            onClick={() => setModal(saveReturnModal.current)}>
             Cancel
           </Button>
         </Modal>

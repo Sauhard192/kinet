@@ -6,6 +6,11 @@ const paths = {
   maximize: "M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6",
 };
 const assets = {
+  alert: "alert-triangle-flled.svg",
+  edit: "edit.svg",
+  copy: "copy.svg",
+  trash: "trash.svg",
+  dotsHorizontal: "dots-horizontal.svg",
   save: "save-01.svg",
   check: "check-circle.svg",
   image: "image-01.svg",
@@ -15,6 +20,7 @@ const assets = {
   undo: "reverse-left.svg",
   redo: "reverse-right.svg",
   folder: "folder.svg",
+  home: "home.svg",
   play: "play.svg",
   pause: "pause.svg",
   restart: "skip-back.svg",
@@ -24,6 +30,7 @@ const assets = {
   export: "share-01.svg",
   download: "share-01.svg",
   plus: "plus.svg",
+  plusSquare: "plus-square.svg",
   minus: "minus.svg",
   help: "help.svg",
 };

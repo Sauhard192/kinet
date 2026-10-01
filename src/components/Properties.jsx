@@ -1,8 +1,10 @@
 import { PanelHeading, AccordionHeading, SelectableCard, SegmentedControl } from "./UI.jsx";
 import Button from "./Button.jsx";
+import ColorField from "./ColorField.jsx";
 import { getTemplateControls } from "../engine/controls.js";
 import PropertyControl from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
+import { usesThree } from "../engine/layout3d.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ratios,
@@ -11,10 +13,10 @@ import {
   moveMedia,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
-function Section({ title, children, collapsible = false, initialOpen = true }) {
+function Section({ title, children, collapsible = false, initialOpen = true, ...props }) {
   const [open, setOpen] = useState(initialOpen);
   return (
-    <section className="property-section">
+    <section className="property-section" {...props}>
       {collapsible ? (
         <AccordionHeading
           className="section-heading text-section-title"
@@ -221,7 +223,10 @@ export default function Properties({
           ))}
         </div>
       </Section>
-      <Section title={`MEDIA · ${project.count} SLOTS`}>
+      <Section title={`MEDIA · ${project.count} SLOTS`} collapsible
+        onDragOver={(e)=> { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect="copy"; } }}
+        onDrop={(e)=> { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); onMedia("bulk",e.dataTransfer.files); } }}>
+        <Button variant="secondary" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
         <div className="media-count">
           <span>Number of images</span>
           <div>
@@ -369,6 +374,7 @@ export default function Properties({
       </Section>
       <Section title={project.template.toUpperCase()}>
         <SegmentedControl
+          compact
           values={["Colour", "Gradient", "Image"]}
           value={project.bgMode}
           onChange={(v) => change((p) => ({ ...p, bgMode: v }))}
@@ -380,29 +386,12 @@ export default function Properties({
           </Button>
         ) : (
           <>
-            <label className="color-field">
-              <span>Colour</span>
-              <input
-                aria-label="Background color"
-                type="color"
-                value={project.bg}
-                onChange={(e) => change((p) => ({ ...p, bg: e.target.value }))}
-              />
-              <code>{project.bg}</code>
-            </label>
+            {project.bgMode === "Gradient" && slider("gradientAngle")}
+            <ColorField label="Colour" value={project.bg}
+              onChange={(bg) => change((p) => ({ ...p, bg }))} />
             {project.bgMode === "Gradient" && (
-              <label className="color-field">
-                <span>Second colour</span>
-                <input
-                  aria-label="Second background color"
-                  type="color"
-                  value={project.bg2}
-                  onChange={(e) =>
-                    change((p) => ({ ...p, bg2: e.target.value }))
-                  }
-                />
-                <code>{project.bg2}</code>
-              </label>
+              <ColorField label="Second colour" value={project.bg2}
+                onChange={(bg2) => change((p) => ({ ...p, bg2 }))} />
             )}
           </>
         )}
@@ -410,18 +399,29 @@ export default function Properties({
       <Section title="POSITION" collapsible initialOpen={false}>
         {slider("x")}
         {slider("y")}
-        {slider("zoom")}
       </Section>
       <section className="property-section controls-section">
-        {slider("padding")}
+        {slider("zoom")}
+        {!usesThree(project) && slider("padding")}
         {slider("radius")}
-        {(ring || grid) && slider("tilt", ring ? "Ring tilt" : "Tilt")}
-        {ring && slider("opening")}
+        {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) ? slider("tiltZ", "Tilt") : project.template === "Ring Orbit" ? <>{slider("tiltX")}{slider("tiltZ")}</> : (ring || grid) && slider("tilt", ring ? "Ring tilt" : "Tilt")}
+        {ring && project.template !== "Ring Orbit" && slider("opening")}
         {ring && slider("ringSize")}
+        {["Sphere Wall", "Sphere Cascade", "Curved Parallax"].includes(project.template) && slider("curvature")}
+        {project.template === "Globe Gallery" && <>{slider("rowTilt")}{slider("globeSize")}</>}
+        {project.template === "Cylinder Roll" && slider("cylinderSize")}
+        {project.template === "Curved Parallax" && <>{slider("scatter")}{slider("sizeVar")}{slider("parallax")}{slider("fade", "Back fade")}</>}
         {slider("cardSize")}
-        {slider("fade")}
-        {slider("perspective")}
-        {gapTemplates.has(project.template) && slider("gap")}
+        {project.template !== "Globe Gallery" && gapTemplates.has(project.template) && slider("gap")}
+        {project.template !== "Curved Parallax" && slider("fade")}
+        {!["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && slider("perspective")}
+
+        {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && <>
+          <div className="control-label text-label">Direction</div>
+          <SegmentedControl compact label="Direction" items={["Cylinder Roll", "Curved Parallax"].includes(project.template) ? [{value: 1, label: "Up"}, {value: -1, label: "Down"}] : project.template === "Sphere Cascade" ? [{value: 1, label: "Up"}, {value: -1, label: "Down"}] : [{value: -1, label: "Left"}, {value: 1, label: "Right"}]} value={project.settings.direction ?? (["Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) ? 1 : -1)} onChange={(direction) => change((p) => ({...p, settings: {...p.settings, direction}}))} />
+        </>}
+        
+        
         <div className="control-label text-label">Card ratio</div>
         <SegmentedControl
           scrollable
@@ -442,6 +442,14 @@ export default function Properties({
             }
           />
         </label>
+        {project.shadow && <div className="shadow-controls">
+          {slider("shadowBlur")}
+          <ColorField label="Shadow color" value={project.shadowColor || "#000000"}
+            onChange={(shadowColor) => change((p) => ({ ...p, shadowColor }))} />
+          {slider("shadowOpacity")}
+          {slider("shadowX")}
+          {slider("shadowY")}
+        </div>}
       </Section>
       <div className="reset-wrap">
         <Button variant="secondary" className="subtle-button full"

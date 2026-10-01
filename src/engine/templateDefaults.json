@@ -569,7 +569,7 @@
       "dimming": 45
     }
   },
-  "Showcase Stream": {
+  "Ring Orbit": {
     "count": 12,
     "duration": 16,
     "slotRange": {
@@ -1332,7 +1332,7 @@
       "focusStyle": "overlap"
     }
   },
-  "Totem Wall": {
+  "Cylinder Roll": {
     "count": 8,
     "duration": 20,
     "slotRange": {
@@ -1361,7 +1361,7 @@
       "direction": "up"
     }
   },
-  "Parallax Totem": {
+  "Curved Parallax": {
     "count": 8,
     "duration": 20,
     "slotRange": {
@@ -1426,43 +1426,8 @@
       "offsetY": 0
     }
   },
-  "Card Globe": {
-    "count": 12,
-    "duration": 20,
-    "slotRange": {
-      "min": 4,
-      "max": 30
-    },
-    "params": {
-      "backgroundType": "color",
-      "background": "#101014",
-      "backgroundImage": "",
-      "padding": 6,
-      "cornerRadius": 1,
-      "shadowEnabled": false,
-      "shadowX": 0,
-      "shadowY": 1,
-      "shadowBlur": 1.5,
-      "shadowSpread": -0.25,
-      "shadowOpacity": 40,
-      "shadowColor": "#000000",
-      "easing": "smooth",
-      "easeBezier": "0.50,0.00,0.50,1.00",
-      "globeSize": 70,
-      "cardSize": 20,
-      "cardAspect": "16:9",
-      "gap": 2.5,
-      "backFade": 55,
-      "tilt": 0,
-      "motion": "continuous",
-      "direction": "left",
-      "stops": 5,
-      "zoom": 2.8,
-      "focusStyle": "overlap"
-    }
-  },
-  "Orbit Globe": {
-    "count": 12,
+  "Globe Gallery": {
+    "count": 4,
     "duration": 20,
     "slotRange": {
       "min": 4,
@@ -1491,35 +1456,6 @@
       "tilt": 27,
       "motion": "continuous",
       "direction": "left"
-    }
-  },
-  "Card Tunnel": {
-    "count": 8,
-    "duration": 20,
-    "slotRange": {
-      "min": 4,
-      "max": 16
-    },
-    "params": {
-      "backgroundType": "color",
-      "background": "#101014",
-      "backgroundImage": "",
-      "padding": 6,
-      "cornerRadius": 1.5,
-      "shadowEnabled": false,
-      "shadowX": 0,
-      "shadowY": 1,
-      "shadowBlur": 1.5,
-      "shadowSpread": -0.25,
-      "shadowOpacity": 40,
-      "shadowColor": "#000000",
-      "easing": "smooth",
-      "easeBezier": "0.50,0.00,0.50,1.00",
-      "tunnelSize": 90,
-      "cardLength": 55,
-      "gap": 10,
-      "depthFade": 45,
-      "direction": "forward"
     }
   },
   "Card Toss": {

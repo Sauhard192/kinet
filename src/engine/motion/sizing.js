@@ -53,14 +53,11 @@ export function ringRadius(
   );
 }
 export const gapTemplates = new Set([
-  "Showcase Stream",
   "Sphere Wall",
-  "Card Globe",
-  "Orbit Globe",
+  "Globe Gallery",
   "Sphere Cascade",
-  "Totem Wall",
-  "Parallax Totem",
-  "Card Tunnel",
+  "Cylinder Roll",
+  "Curved Parallax",
   "Spiral Stream",
   "Depth Stack Scroll",
   "Cover Ring",

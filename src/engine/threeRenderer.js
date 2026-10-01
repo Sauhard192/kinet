@@ -1,3 +1,4 @@
+import { shadowStyle } from "./shadow.js";
 import { cardAspect, cropScale, imageSize } from "./crop.js";
 import * as THREE from "three";
 import { cardTexture, render as render2d, renderOverlay } from "./renderer.js";
@@ -14,12 +15,40 @@ renderer.setPixelRatio(1);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.setClearColor(0x000000, 0);
+const shadowCanvas = document.createElement("canvas");
+const shadowContext = shadowCanvas.getContext("2d");
 const scene = new THREE.Scene(),
   group = new THREE.Group();
 scene.add(group);
 const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 150);
 const geometry = new THREE.PlaneGeometry(1, 1);
 const curvedGeometries = new Map();
+const cylinderCardGeometries = new Map();
+const cylinderBlocker = new THREE.Mesh(
+  new THREE.CylinderGeometry(1, 1, 1, 256, 1, true),
+  new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: true, side: THREE.DoubleSide }),
+);
+cylinderBlocker.rotation.z = Math.PI / 2;
+cylinderBlocker.renderOrder = -1000;
+cylinderBlocker.visible = false;
+group.add(cylinderBlocker);
+function cylinderCardGeometry(width, height, radius) {
+  const bend = height / radius;
+  const aspect = width / height;
+  const key = `${bend.toFixed(6)}:${aspect.toFixed(6)}`;
+  if (!cylinderCardGeometries.has(key)) {
+    const g = new THREE.PlaneGeometry(1, 1, 1, 24);
+    const positions = g.attributes.position;
+    for (let i=0; i<positions.count; i++) {
+      const y = positions.getY(i);
+      positions.setXYZ(i, positions.getX(i), Math.sin(y*bend)/bend, (Math.cos(y*bend)-1)/(bend*aspect));
+    }
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    cylinderCardGeometries.set(key,g);
+  }
+  return cylinderCardGeometries.get(key);
+}
 function geometryFor(bend) {
   const key = Math.round(bend * 64);
   if (!key) return geometry;
@@ -41,12 +70,6 @@ const meshes = [],
   textures = new Map(),
   raycaster = new THREE.Raycaster();
 const anisotropy = renderer.capabilities.getMaxAnisotropy();
-const growthBounds = new THREE.Box3();
-const expandingSolids = new Set([
-  "Showcase Stream",
-  "Card Globe",
-  "Orbit Globe",
-]);
 let bufferWidth = 0,
   bufferHeight = 0;
 function textureFor(image) {
@@ -70,6 +93,8 @@ function makeCard() {
     transparent: true,
   });
   const uniforms = {
+    cylinderClip: { value: new THREE.Vector4() },
+    cylinderArc: { value: 0 },
     radius: { value: 0.03 },
     aspect: { value: 0.86 },
     selected: { value: 0 },
@@ -80,11 +105,15 @@ function makeCard() {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <common>",
-      "#include <common>\nuniform float radius; uniform float aspect; uniform float selected; uniform vec3 selectionColor; uniform vec2 cropScale;",
+      "#include <common>\nuniform float radius; uniform float aspect; uniform float selected; uniform vec3 selectionColor; uniform vec2 cropScale; uniform vec4 cylinderClip; uniform float cylinderArc;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
       `${THREE.ShaderChunk.map_fragment.replace("vMapUv", "((vMapUv - 0.5) * cropScale + 0.5)")}
+   if(cylinderArc!=0.0) {
+     float angle=cylinderClip.x+(vMapUv.y-0.5)*cylinderArc;
+     if(cylinderClip.y*sin(angle)+cylinderClip.z*cos(angle)<=cylinderClip.w) discard;
+   }
    vec2 dimensions=vec2(aspect,1.0);
    float r=radius*min(aspect,1.0);
    vec2 q=abs((vMapUv-.5)*dimensions)-(dimensions*.5-r);
@@ -120,6 +149,7 @@ function configure(width, height, project, time, options = {}) {
     (5 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) *
       Math.max(1, height / width),
   );
+  camera.far = project.template === "Curved Parallax" ? 1000 : 150;
   camera.updateProjectionMatrix();
   group.position.set(
     (s.x / 10) * Math.max(1, width / height),
@@ -128,11 +158,16 @@ function configure(width, height, project, time, options = {}) {
   );
   group.scale.setScalar(s.zoom / 100);
   group.rotation.set(...layout.rotation, "ZXY");
+  cylinderBlocker.visible = layout.occluder?.type === "cylinder";
+  if (cylinderBlocker.visible) {
+    const { radius, length, z } = layout.occluder;
+    cylinderBlocker.scale.set(radius, length, radius);
+    cylinderBlocker.position.set(0, 0, z);
+  }
   for (let i = 0; i < cards.length; i++) {
     const c = cards[i],
       mesh = meshes[i] || makeCard();
     mesh.visible = c.opacity >= 0.001 && c.scale >= 0.001;
-    mesh.geometry = geometryFor(c.bend);
     mesh.material.opacity = c.opacity;
     mesh.material.depthWrite = c.opacity >= 0.999;
     mesh.userData.slot = c.i;
@@ -142,6 +177,12 @@ function configure(width, height, project, time, options = {}) {
       effectiveRatio =
         c.surface && c.height ? c.width / c.height : cardAspect(project, image),
       dimensions = imageSize(image);
+    mesh.geometry = c.cylinderRadius
+      ? cylinderCardGeometry(c.width, c.width / effectiveRatio, c.cylinderRadius)
+      : geometryFor(c.bend);
+    const clip = c.cylinderClip;
+    mesh.userData.uniforms.cylinderClip.value.set(clip?.angle ?? 0, clip?.eyeY ?? 0, clip?.eyeZ ?? 0, clip?.radius ?? 0);
+    mesh.userData.uniforms.cylinderArc.value = clip ? c.width / effectiveRatio / clip.radius : 0;
     mesh.scale.set(
       c.width * c.scale,
       (c.width * c.scale) / effectiveRatio,
@@ -158,7 +199,7 @@ function configure(width, height, project, time, options = {}) {
     }
     // Darken distant cards without making overlapping faces transparent.
     mesh.material.color.setScalar(
-      c.shade * Math.max(0.25, 1 - (Math.max(0, -c.z) * s.fade) / 1200),
+      c.shade * (["Globe Gallery", "Curved Parallax"].includes(project.template) ? 1 : Math.max(0.25, 1 - (Math.max(0, -c.z) * s.fade) / 1200)),
     );
     mesh.userData.uniforms.radius.value = Math.min(0.5, s.radius / 100);
     mesh.userData.uniforms.aspect.value = effectiveRatio;
@@ -169,17 +210,19 @@ function configure(width, height, project, time, options = {}) {
       );
   }
   for (let i = cards.length; i < meshes.length; i++) meshes[i].visible = false;
-  // Keep the camera outside expanding rings/globes without scaling cards down
-  // to fit the frame. Large compositions can extend beyond the canvas edges.
-  if (expandingSolids.has(project.template)) {
-    group.updateMatrixWorld(true);
-    growthBounds.makeEmpty();
-    for (let i = 0; i < cards.length; i++)
-      if (meshes[i].visible) growthBounds.expandByObject(meshes[i]);
-    group.position.z -= Math.max(
-      0,
-      growthBounds.max.z - camera.position.z * 0.55,
-    );
+  // Slider edits can create new cylinder bends. Retain active geometry, bound old entries.
+  if (cylinderCardGeometries.size > 128) {
+    const active = new Set(meshes.filter((mesh) => mesh.visible).map((mesh) => mesh.geometry));
+    for (const [key, geometry] of cylinderCardGeometries) {
+      if (!active.has(geometry)) {
+        geometry.dispose();
+        cylinderCardGeometries.delete(key);
+      }
+    }
+  }
+  if (project.template === "Globe Gallery") {
+    const globeRadius = 2.7 * ((s.globeSize ?? 50) / 50) * s.zoom / 100;
+    group.position.z -= Math.max(0, globeRadius - camera.position.z * 0.55);
   }
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
@@ -188,7 +231,7 @@ function configure(width, height, project, time, options = {}) {
 export function renderThree(ctx, width, height, project, time, options = {}) {
   if (renderer.getContext().isContextLost())
     throw Error("WebGL context was lost. Reload the editor to resume.");
-  configure(width, height, project, time, options);
+  const layout = configure(width, height, project, time, options);
   render2d(
     ctx,
     width,
@@ -199,20 +242,19 @@ export function renderThree(ctx, width, height, project, time, options = {}) {
   );
   renderer.render(scene, camera);
   if (project.shadow) {
+    const shadow = shadowStyle(project, layout.settings, width, height);
+    if (shadowCanvas.width !== width) shadowCanvas.width = width;
+    if (shadowCanvas.height !== height) shadowCanvas.height = height;
+    shadowContext.clearRect(0,0,width,height);
+    shadowContext.drawImage(renderer.domElement,0,bufferHeight-height,width,height,0,0,width,height);
+    shadowContext.globalCompositeOperation = "source-in";
+    shadowContext.fillStyle = shadow.color;
+    shadowContext.fillRect(0,0,width,height);
+    shadowContext.globalCompositeOperation = "source-over";
     ctx.save();
-    ctx.filter = `blur(${Math.min(width, height) * 0.014}px) brightness(0)`;
-    ctx.globalAlpha = 0.25;
-    ctx.drawImage(
-      renderer.domElement,
-      0,
-      bufferHeight - height,
-      width,
-      height,
-      0,
-      Math.min(width, height) * 0.013,
-      width,
-      height,
-    );
+    ctx.filter = `blur(${shadow.blur}px)`;
+    ctx.globalAlpha = shadow.opacity;
+    ctx.drawImage(shadowCanvas,shadow.x,shadow.y);
     ctx.restore();
   }
   ctx.drawImage(
@@ -235,8 +277,16 @@ export function pickThree(width, height, project, time, x, y) {
     camera,
   );
 
+  const blockedAt = cylinderBlocker.visible
+    ? (raycaster.intersectObject(cylinderBlocker)[0]?.distance ?? Infinity)
+    : Infinity;
   const hit = raycaster.intersectObjects(meshes).find((h) => {
+    if (h.distance > blockedAt) return false;
     if (!h.object.visible) return false;
+    const uniforms = h.object.userData.uniforms;
+    const clip = uniforms.cylinderClip.value;
+    const angle = clip.x + (h.uv.y-0.5)*uniforms.cylinderArc.value;
+    if (uniforms.cylinderArc.value!==0 && clip.y*Math.sin(angle)+clip.z*Math.cos(angle)<=clip.w) return false;
     const ratio = h.object.userData.uniforms.aspect.value,
       r = h.object.userData.uniforms.radius.value * Math.min(ratio, 1);
     const qx = Math.abs((h.uv.x - 0.5) * ratio) - (ratio * 0.5 - r),
@@ -253,6 +303,10 @@ export function pickThree(width, height, project, time, x, y) {
 export function disposeThree() {
   for (const m of meshes) m.material.dispose();
   geometry.dispose();
+  cylinderBlocker.geometry.dispose();
+  cylinderBlocker.material.dispose();
+  for (const g of cylinderCardGeometries.values()) g.dispose();
+  cylinderCardGeometries.clear();
   for (const g of curvedGeometries.values()) g.dispose();
   curvedGeometries.clear();
   for (const t of textures.values()) t.dispose();

@@ -18,7 +18,7 @@ test("all 63 templates have verified defaults and independent objects", () => {
     d.settings.radius = 999;
     assert.notEqual(templateDefaults(t.name).settings.radius, 999);
   }
-  assert.equal(templateDefaults("Showcase Stream").count, 12);
+  assert.equal(templateDefaults("Ring Orbit").count, 12);
   assert.equal(templateDefaults("Sphere Wall").count, 8);
   assert.equal(templateDefaults("Sphere Wall").duration, 20);
   assert.equal(templateDefaults("Sphere Wall").settings.radius, 0.5);
@@ -50,7 +50,7 @@ test("template switching isolates every setting while retaining shared images an
   p.settings.radius = 8;
   p.media = moveMedia(p.media, 0, 2);
   const shared = p.media;
-  p = switchTemplate(p, "Showcase Stream");
+  p = switchTemplate(p, "Ring Orbit");
   assert.equal(p.count, 14);
   assert.equal(p.settings.radius, 22);
   assert.equal(p.bg, a.bg);
@@ -71,7 +71,7 @@ test("save/reload and legacy migration preserve template edits", () => {
   p = rememberTemplate(p);
   p = validateProject(JSON.parse(JSON.stringify(p)));
   assert.equal(p.duration, 9.5);
-  p = switchTemplate(p, "Showcase Stream");
+  p = switchTemplate(p, "Ring Orbit");
   assert.equal(p.settings.radius, 17);
   const legacy = {
     ...initialProject(),
@@ -82,7 +82,7 @@ test("save/reload and legacy migration preserve template edits", () => {
   const migrated = validateProject(legacy);
   assert.equal(migrated.version, 2);
   assert.equal(
-    switchTemplate(switchTemplate(migrated, "Film Strip"), "Showcase Stream")
+    switchTemplate(switchTemplate(migrated, "Film Strip"), "Ring Orbit")
       .count,
     7,
   );
@@ -96,7 +96,7 @@ test("reset affects current template only; media is never truncated on reorder",
   p = resetTemplate(p);
   assert.equal(p.count, 8);
   assert.equal(p.media.length, 20);
-  assert.equal(switchTemplate(p, "Showcase Stream").settings.radius, 9);
+  assert.equal(switchTemplate(p, "Ring Orbit").settings.radius, 9);
   assert.deepEqual(moveMedia([0, 1, 2, 3, 4], 0, 1), [1, 0, 2, 3, 4]);
 });
 test("centered cover crop and UV crop agree without image stretching", () => {
@@ -142,7 +142,7 @@ test("frame ratio is shared across new and edited templates and survives reset",
   assert.equal(p.ratio, "9:16");
   p.cardRatio = "1:1";
   p.ratio = "16:9";
-  p = switchTemplate(p, "Showcase Stream");
+  p = switchTemplate(p, "Ring Orbit");
   assert.equal(p.ratio, "16:9");
   assert.equal(p.cardRatio, "4:3");
   p = switchTemplate(p, "Sphere Wall");
