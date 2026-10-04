@@ -1,4 +1,4 @@
-import { shadowStyle } from "./shadow.js";
+import { shadowStyle, shadowSpreadFilter } from "./shadow.js";
 import { cardAspect, cropScale, imageSize } from "./crop.js";
 import * as THREE from "three";
 import { cardTexture, render as render2d, renderOverlay } from "./renderer.js";
@@ -252,7 +252,7 @@ export function renderThree(ctx, width, height, project, time, options = {}) {
     shadowContext.fillRect(0,0,width,height);
     shadowContext.globalCompositeOperation = "source-over";
     ctx.save();
-    ctx.filter = `blur(${shadow.blur}px)`;
+    ctx.filter = `${shadow.spread ? shadowSpreadFilter(shadow.spread) + " " : ""}blur(${shadow.blur}px)`;
     ctx.globalAlpha = shadow.opacity;
     ctx.drawImage(shadowCanvas,shadow.x,shadow.y);
     ctx.restore();

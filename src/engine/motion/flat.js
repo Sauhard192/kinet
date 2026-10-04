@@ -187,40 +187,6 @@ export function focusShift(e) {
       width: small,
     });
 }
-export function heroReel(e) {
-  const cursor = e.phase * e.n,
-    active = Math.floor(cursor),
-    transition = ramp(mod(cursor), 0.65, 1),
-    w = e.width(Math.min(1.15, 8.8 / e.n));
-  const f = footprint(e, w, 1.08),
-    count = Math.min(e.n, Math.max(1, Math.floor((e.fw * 0.88) / f.dx)));
-  e.add(active, {
-    width: e.fw * 1.05,
-    height: e.fh * 1.05,
-    surface: 1,
-    z: -1,
-    shade: 0.55,
-  });
-  e.add(active + 1, {
-    width: e.fw * 1.05,
-    height: e.fh * 1.05,
-    surface: 1,
-    z: -0.9,
-    shade: 0.55,
-    opacity: transition,
-  });
-  for (let i = 0; i < count; i++) {
-    const center = Math.floor(count / 2),
-      focus = i === center ? 1 - transition : i === center + 1 ? transition : 0;
-    e.add(active + i - center, {
-      x: (i - (count - 1) / 2) * f.dx,
-      y: focus * 0.2,
-      width: w,
-      scale: 1 + focus * 0.08,
-      z: 1,
-    });
-  }
-}
 export function zoomParallax(e) {
   const cursor = e.phase * e.n,
     active = Math.floor(cursor),

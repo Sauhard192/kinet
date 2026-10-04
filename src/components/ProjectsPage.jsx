@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Button from "./Button.jsx";
 import Brand from "./Brand.jsx";
 import Modal from "./Modal.jsx";
@@ -9,15 +9,9 @@ import { draw, prepareRenderer } from "../engine/renderEngine.js";
 import { PROJECT_STORAGE_LIMIT } from "../engine/projectLibrary.js";
 
 function StorageWarning() {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return <span className="storage-warning" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-    <IconButton name="alert" label="Storage nearly full" title=""
-      aria-describedby={open ? id : undefined}
-      onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
-      onClick={() => setOpen(true)}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); } }} />
-    {open && <span id={id} role="tooltip" className="storage-warning-tooltip">Storage nearly full. Back up and delete unused projects.</span>}
+  return <span className="storage-warning">
+    <IconButton name="alert" label="Storage nearly full"
+      title="Storage nearly full. Back up and delete unused projects." />
   </span>;
 }
 
@@ -80,7 +74,7 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
     setWorking(true); setActionError("");
     try {
       if (action.type === "delete") await onDelete(action.record.id);
-      else if (action.type === "download") onDownload(action.record.project);
+      else if (action.type === "download") { if (!await onDownload(action.record.project)) return; }
       else await onRename(action.record.id, name.trim() || "Untitled showcase");
       setAction(null);
     } catch (err) { setActionError(err.message); }
@@ -99,7 +93,7 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
       </div>
       <div className="projects-storage">
         <div className="projects-storage-heading">
-          <span title={`${(total / 1024 / 1024).toFixed(1)} MB / 100 MB`}>{percentage}% of storage used</span>
+          <span data-tooltip={`${(total / 1024 / 1024).toFixed(1)} MB / 100 MB`}>{percentage}% of storage used</span>
           {percentage >= 80 && <StorageWarning />}
         </div>
         <progress max="100" value={percentage} aria-label="Local project storage used" />

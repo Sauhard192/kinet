@@ -421,45 +421,6 @@
       "speedVariation": 0
     }
   },
-  "Hero Reel": {
-    "count": 7,
-    "duration": 10,
-    "slotRange": {
-      "min": 3,
-      "max": 10
-    },
-    "params": {
-      "backgroundType": "color",
-      "background": "#101014",
-      "backgroundImage": "",
-      "padding": 6,
-      "cornerRadius": 3,
-      "shadowEnabled": false,
-      "shadowX": 0,
-      "shadowY": 1,
-      "shadowBlur": 1.5,
-      "shadowSpread": -0.25,
-      "shadowOpacity": 40,
-      "shadowColor": "#000000",
-      "easing": "smooth",
-      "easeBezier": "0.50,0.00,0.50,1.00",
-      "lift": 1.8,
-      "activeScale": 108,
-      "gap": 2,
-      "heroOpacity": 55,
-      "kenBurns": 60,
-      "hold": 55,
-      "style": "grid",
-      "pattern": "normal",
-      "orientation": "horizontal",
-      "openFrom": "start",
-      "rows": 4,
-      "columns": 4,
-      "slats": 8,
-      "stagger": 60,
-      "speedVariation": 0
-    }
-  },
   "Flip Grid": {
     "count": 8,
     "duration": 8,

@@ -1,8 +1,9 @@
 import Button from "./Button.jsx";
+import { chooseSaveFile, writeSaveFile } from "../engine/saveFile.js";
 import React, { useEffect, useRef, useState } from "react";
 import Modal from "./Modal.jsx";
 import { SegmentedControl } from "./UI.jsx";
-import { download, exportVideo } from "../engine/export.js";
+import { exportVideo } from "../engine/export.js";
 import {
   EXPORT_STORAGE_KEY,
   exportDefaults,
@@ -52,13 +53,15 @@ export default function ExportModal({ project, onClose, onStart }) {
     active.current = true;
     setError("");
     setResult(null);
-    setProgress({ stage: "Preparing your reel", value: 0 });
-    onStart();
+    setProgress({ stage: "Choose where to save", value: 0 });
     controller.current = new AbortController();
     const snapshot = structuredClone(project),
       settings = { ...options };
     const name = `${(project.name.trim() || "showcase").replace(/[\/\\:*?"<>|]/g, "-")}.${settings.format.toLowerCase()}`;
     try {
+      const destination = await chooseSaveFile(name, settings.format === "MP4" ? "video/mp4" : "video/webm", `.${settings.format.toLowerCase()}`);
+      controller.current.signal.throwIfAborted();
+      onStart();
       const blob = await exportVideo(
         snapshot,
         settings,
@@ -66,10 +69,11 @@ export default function ExportModal({ project, onClose, onStart }) {
         controller.current.signal,
       );
       controller.current.signal.throwIfAborted();
-      download(blob, name);
+      setProgress({ stage: "Saving your video", value: 0.99 });
+      await writeSaveFile(destination, blob, name);
       setResult({ blob, name, summary: exportSummary(snapshot, settings) });
     } catch (e) {
-      if (!controller.current.signal.aborted)
+      if (!controller.current.signal.aborted && e.name !== "AbortError")
         setError(e.message || "Export failed. Please try again.");
     } finally {
       active.current = false;
@@ -151,7 +155,7 @@ export default function ExportModal({ project, onClose, onStart }) {
             alt=""
           />
           <h2 className="text-heading">Video Export Completed!</h2>
-          <p>Your showcase reel has been downloaded.</p>
+          <p>Your showcase reel has been saved.</p>
         </div>
       )}
       <dl className="export-details" aria-label="Export summary">

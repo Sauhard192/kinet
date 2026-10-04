@@ -47,7 +47,6 @@ export const motions = {
   "Diagonal Carousel": [flat.diagonalCarousel, "flat"],
   "Focus Slider": [orbit.focusSlider, "three"],
   "Mosaic Marquee": [flat.mosaicMarquee, "flat"],
-  "Hero Reel": [flat.heroReel, "flat"],
   "Grid Reveal": [(e) => flat.gridReveal(e), "flat"],
   "Spotlight Zoom": [flat.spotlightZoom, "flat"],
   "Flip Grid": [depth.flipGrid, "three"],

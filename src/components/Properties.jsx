@@ -1,5 +1,7 @@
 import { PanelHeading, AccordionHeading, SelectableCard, SegmentedControl } from "./UI.jsx";
 import Button from "./Button.jsx";
+import MediaSlotPreview from "./MediaSlotPreview.jsx";
+import MediaCount from "./MediaCount.jsx";
 import ColorField from "./ColorField.jsx";
 import { getTemplateControls } from "../engine/controls.js";
 import PropertyControl from "./PropertyControl.jsx";
@@ -8,11 +10,20 @@ import { usesThree } from "../engine/layout3d.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ratios,
+  groups,
   templates,
   resetTemplate,
   moveMedia,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
+const gridTemplates = new Set(
+  groups.find((group) => group.name === "GRID").items.map(([name]) => name),
+);
+
+const carouselFlowTemplates = new Set(
+  groups.find((group) => group.name === "CAROUSEL & FLOW").items.map(([name]) => name),
+);
+
 function Section({ title, children, collapsible = false, initialOpen = true, ...props }) {
   const [open, setOpen] = useState(initialOpen);
   return (
@@ -45,6 +56,7 @@ export default function Properties({
   onClose,
   notify,
 }) {
+  const [hoveredSlot, setHoveredSlot] = useState(null);
   const [drag, setDrag] = useState(null);
   const [insertion, setInsertion] = useState(null);
   const [announcement, setAnnouncement] = useState("");
@@ -235,7 +247,14 @@ export default function Properties({
               disabled={project.count <= 1}
               onClick={() => change((p) => ({ ...p, count: p.count - 1 }))}
             />
-            <span className="media-count-value">{project.count}</span>
+            <MediaCount
+              key={`${project.id}:${project.template}:${project.count}`}
+              value={project.count}
+              onCommit={(count) => {
+                change((p) => ({ ...p, count }));
+                if (selected >= count) onSelect(-1);
+              }}
+            />
             <IconButton name="plus" size="sm" variant="secondary"
               label="More images"
               disabled={project.count >= 24}
@@ -261,6 +280,11 @@ export default function Properties({
             <React.Fragment key={i}>
               {dropGap(i)}
               <SelectableCard
+                onMouseEnter={(e) => setHoveredSlot({ index: i, anchor: e.currentTarget })}
+                onMouseLeave={() => setHoveredSlot(null)}
+                onFocus={(e) => setHoveredSlot({ index: i, anchor: e.currentTarget })}
+                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHoveredSlot(null); }}
+                onPointerDown={() => setHoveredSlot(null)}
                 selected={selected === i}
                 className={`media-slot${drag === i ? " is-dragging" : ""}`}
                 onDragOver={(e) => {
@@ -334,6 +358,25 @@ export default function Properties({
                     <Icon name="close" />
                   </Button>
                 )}
+                {!project.media[i] && (
+                  <IconButton
+                    className="remove-media"
+                    name="trash"
+                    label={`Delete slot ${i + 1}`}
+                    disabled={project.count <= 1}
+                    onClick={() => {
+                      setHoveredSlot(null);
+                      change((p) => ({
+                        ...p,
+                        media: moveMedia(p.media, i, p.count - 1),
+                        count: p.count - 1,
+                      }));
+                      if (selected === i) onSelect(-1);
+                      else if (selected > i && selected < project.count) onSelect(selected - 1);
+                      setAnnouncement(`Slot ${i + 1} deleted.`);
+                    }}
+                  />
+                )}
               </SelectableCard>
             </React.Fragment>
           ))}
@@ -405,16 +448,17 @@ export default function Properties({
         {!usesThree(project) && slider("padding")}
         {slider("radius")}
         {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) ? slider("tiltZ", "Tilt") : project.template === "Ring Orbit" ? <>{slider("tiltX")}{slider("tiltZ")}</> : (ring || grid) && slider("tilt", ring ? "Ring tilt" : "Tilt")}
-        {ring && project.template !== "Ring Orbit" && slider("opening")}
-        {ring && slider("ringSize")}
+        {ring && !["Ring Orbit", "Cover Flow Vertical"].includes(project.template) && slider("opening")}
+        {ring && project.template !== "Cover Flow Vertical" && slider("ringSize")}
         {["Sphere Wall", "Sphere Cascade", "Curved Parallax"].includes(project.template) && slider("curvature")}
         {project.template === "Globe Gallery" && <>{slider("rowTilt")}{slider("globeSize")}</>}
         {project.template === "Cylinder Roll" && slider("cylinderSize")}
         {project.template === "Curved Parallax" && <>{slider("scatter")}{slider("sizeVar")}{slider("parallax")}{slider("fade", "Back fade")}</>}
         {slider("cardSize")}
+        {project.template === "Carousel Flow" && slider("sizeContrast")}
         {project.template !== "Globe Gallery" && gapTemplates.has(project.template) && slider("gap")}
-        {project.template !== "Curved Parallax" && slider("fade")}
-        {!["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && slider("perspective")}
+        {!gridTemplates.has(project.template) && !["Curved Parallax", "Cover Flow Vertical"].includes(project.template) && slider("fade")}
+        {!carouselFlowTemplates.has(project.template) && !["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && slider("perspective")}
 
         {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && <>
           <div className="control-label text-label">Direction</div>
@@ -444,6 +488,7 @@ export default function Properties({
         </label>
         {project.shadow && <div className="shadow-controls">
           {slider("shadowBlur")}
+          {slider("shadowSpread")}
           <ColorField label="Shadow color" value={project.shadowColor || "#000000"}
             onChange={(shadowColor) => change((p) => ({ ...p, shadowColor }))} />
           {slider("shadowOpacity")}
@@ -461,6 +506,9 @@ export default function Properties({
           Reset settings
         </Button>
       </div>
+      {hoveredSlot && drag === null && project.media[hoveredSlot.index]?.src && (
+        <MediaSlotPreview anchor={hoveredSlot.anchor} media={project.media[hoveredSlot.index]} onDismiss={() => setHoveredSlot(null)} />
+      )}
     </aside>
   );
 }

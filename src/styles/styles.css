@@ -160,7 +160,7 @@ h3 {
   border-bottom: 0;
   padding: 0 var(--space-5);
   border-radius: var(--radius-panel);
-  gap: var(--space-5);
+  gap: var(--space-3);
 }
 .topbar-separator {
   flex: 0 0 var(--border-width-default);
@@ -458,6 +458,15 @@ h3 {
   flex: 0 0 var(--slot-count-width);
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+.media-count .media-count-value {
+  padding: 0;
+  min-width: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.media-count-input {
+  height: var(--button-height-sm);
 }
 .media-list {
   display: flex;
@@ -1906,4 +1915,39 @@ kbd {
 .editor-storage-notice > .icon-button:hover:not(:disabled) .ui-icon { transform: scale(1.1); }
 @media (prefers-reduced-motion: reduce) {
   .editor-storage-notice > .icon-button .ui-icon { transition: none; }
+}
+
+.media-slot-preview {
+  position: fixed;
+  z-index: var(--z-index-toast);
+  pointer-events: none;
+  padding: var(--space-2);
+  background: color-mix(in srgb, var(--surface-preview) 80%, transparent);
+  border: 0;
+  border-radius: var(--radius-control);
+  box-shadow: var(--shadow-canvas);
+}
+.media-slot-preview img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-small);
+}
+
+.hover-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(280px, calc(100vw - var(--space-4)));
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--surface-preview);
+  color: var(--text-inverse);
+  font-size: var(--text-label-size);
+  line-height: var(--line-height-body);
+  overflow-wrap: anywhere;
+  box-shadow: var(--shadow-control);
+  pointer-events: none;
 }

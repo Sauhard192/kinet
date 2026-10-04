@@ -88,7 +88,6 @@ export const gapTemplates = new Set([
   "Diagonal Carousel",
   "Focus Slider",
   "Mosaic Marquee",
-  "Hero Reel",
   "Grid Reveal",
   "Spotlight Zoom",
   "Flip Grid",

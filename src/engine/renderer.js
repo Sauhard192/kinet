@@ -116,12 +116,30 @@ export function render(
       Math.min(w, h) * Math.min(0.5, s.radius / 100),
     );
     if (project.shadow) {
-      ctx.shadowColor = shadow.rgba;
-      ctx.shadowBlur = shadow.blur;
-      ctx.shadowOffsetX = shadow.x;
-      ctx.shadowOffsetY = shadow.y;
-      ctx.fillStyle = "#333";
-      ctx.fill();
+      if (!shadow.spread) {
+        ctx.shadowColor = shadow.rgba;
+        ctx.shadowBlur = shadow.blur;
+        ctx.shadowOffsetX = shadow.x;
+        ctx.shadowOffsetY = shadow.y;
+        ctx.fillStyle = "#333";
+        ctx.fill();
+      } else {
+        const sw = w + 2 * shadow.spread, sh = h + 2 * shadow.spread;
+        if (sw > 0 && sh > 0) {
+          const shape = new Path2D();
+          const radius = Math.max(0, Math.min(sw / 2, sh / 2,
+            Math.min(w, h) * Math.min(0.5, s.radius / 100) + shadow.spread));
+          shape.roundRect(-sw / 2, -sh / 2, sw, sh, radius);
+          ctx.save();
+          // Convert the screen-aligned offset into the card's rotated coordinates.
+          ctx.translate(shadow.x * Math.cos(angle) + shadow.y * Math.sin(angle),
+            -shadow.x * Math.sin(angle) + shadow.y * Math.cos(angle));
+          ctx.filter = `blur(${shadow.blur}px)`;
+          ctx.fillStyle = shadow.rgba;
+          ctx.fill(shape);
+          ctx.restore();
+        }
+      }
     }
     ctx.clip();
     ctx.shadowColor = "transparent";

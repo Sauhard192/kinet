@@ -66,7 +66,6 @@ export const groups = [
       ["Diagonal Carousel", "diagonal"],
       ["Focus Slider", "triple"],
       ["Mosaic Marquee", "grid"],
-      ["Hero Reel", "triple"],
     ],
   },
   {
@@ -125,14 +124,10 @@ export const ratios = {
   "9:16": 9 / 16,
 };
 export const defaults = { ...defaultSettings };
-// Frame ratio and ordered card media are shared across the project.
+// Frame ratio, background, and ordered card media are shared across the project.
 export const templateFields = [
   "duration",
   "count",
-  "bg",
-  "bg2",
-  "bgMode",
-  "bgImage",
   "cardRatio",
   "shadow",
   "shadowColor",
@@ -177,9 +172,29 @@ export const initialProject = () => ({
   templateStates: {},
 });
 export function templateSnapshot(project) {
-  return structuredClone(
+  const snapshot = structuredClone(
     Object.fromEntries(templateFields.map((key) => [key, project[key]])),
   );
+  delete snapshot.settings.gradientAngle;
+  delete snapshot.keyframes.gradientAngle;
+  return snapshot;
+}
+// The active project's background wins over legacy per-template backgrounds.
+function preserveBackground(project, next) {
+  const keyframes = { ...next.keyframes };
+  delete keyframes.gradientAngle;
+  if (project.keyframes?.gradientAngle) {
+    keyframes.gradientAngle = structuredClone(project.keyframes.gradientAngle);
+  }
+  return {
+    ...next,
+    bg: project.bg,
+    bg2: project.bg2,
+    bgMode: project.bgMode,
+    bgImage: project.bgImage,
+    settings: { ...next.settings, gradientAngle: project.settings.gradientAngle ?? defaults.gradientAngle },
+    keyframes,
+  };
 }
 export function rememberTemplate(project) {
   return {
@@ -195,7 +210,7 @@ export function switchTemplate(project, name) {
   const next = saved.templateStates[name] ?? templateDefaults(name);
   return {
     ...saved,
-    ...structuredClone(next),
+    ...preserveBackground(project, structuredClone(next)),
     ratio: project.ratio,
     template: name,
   };
@@ -203,7 +218,7 @@ export function switchTemplate(project, name) {
 export function resetTemplate(project) {
   return rememberTemplate({
     ...project,
-    ...templateDefaults(project.template),
+    ...preserveBackground(project, templateDefaults(project.template)),
     ratio: project.ratio,
   });
 }
@@ -242,6 +257,14 @@ export function settingsAt(project) {
   return settings;
 }
 export function validateProject(p) {
+  // Retired Hero Reel projects retain their media and compatible settings.
+  if (p?.template === "Hero Reel") p = { ...p, template: "Focus Slider" };
+  if (p?.templateStates?.["Hero Reel"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Focus Slider"] ??= templateStates["Hero Reel"];
+    delete templateStates["Hero Reel"];
+    p = { ...p, templateStates };
+  }
   // Older projects used a corner-to-corner gradient. Preserve that direction.
   if (p?.settings && p.settings.gradientAngle === undefined && ratios[p.ratio]) {
     p = { ...p, settings: { ...p.settings,

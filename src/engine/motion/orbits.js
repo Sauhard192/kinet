@@ -114,14 +114,20 @@ export function coverFlow(e, vertical = false) {
 export function carouselFlow(e) {
   const cursor = stepped(e.phase, e.n, 0.22) * e.n,
     w = e.width(8),
-    f = footprint(e, w);
+    f = footprint(e, w),
+    contrast = Math.max(0, Math.min(100, e.s.sizeContrast ?? 24)) / 100,
+    backFade = Math.max(0, Math.min(100, e.s.fade ?? 0)) / 100;
   for (let i = 0; i < e.n; i++) {
-    const d = signed(i - cursor, e.n);
+    const d = signed(i - cursor, e.n),
+      recession = 1 - Math.exp(-d * d * 3);
     e.add(i, {
       x: d * f.dx,
       width: w,
-      scale: 0.82 + 0.18 * Math.exp(-d * d * 3),
-      opacity: edge((d + e.n / 2) / e.n, 0.04),
+      // All centers share the same depth, so zero contrast also means equal projected widths.
+      scale: 1 - 0.75 * contrast * recession,
+      // This flat carousel expresses depth through focus rather than z position.
+      // Preserve the wrap transition independently of the user-controlled fade.
+      opacity: edge((d + e.n / 2) / e.n, 0.04) * (1 - backFade * recession),
     });
   }
 }

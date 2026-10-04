@@ -1,5 +1,6 @@
 import { importImages, uploadSlots } from "./engine/mediaImport.js";
 import Button from "./components/Button.jsx";
+import HoverTooltip from "./components/HoverTooltip.jsx";
 import Brand from "./components/Brand.jsx";
 import ProjectsPage from "./components/ProjectsPage.jsx";
 import { libraryInitialized, markLibraryInitialized, listProjects, putProject, removeProject, activeProjectId, setActiveProjectId, projectBytes, PROJECT_STORAGE_LIMIT } from "./engine/projectLibrary.js";
@@ -17,7 +18,7 @@ import {
   rememberTemplate,
   switchTemplate,
 } from "./engine/model.js";
-import { download } from "./engine/export.js";
+import { chooseSaveFile, writeSaveFile } from "./engine/saveFile.js";
 import ExportModal from "./components/ExportModal.jsx";
 const STORAGE = "kinet-local-project-v1";
 // Older browser saves are recognized by their schema and storage suffix.
@@ -294,9 +295,20 @@ export default function App() {
     updateRecords(await listProjects());
     if (id === currentId.current) installProject(null, initialProject());
   };
-  const downloadProject = (data) => {
-    download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), `${data.name || "showcase"}.kinet.json`);
-    notify("Project file saved");
+  const savingFile = useRef(false);
+  const downloadProject = async (data) => {
+    if (savingFile.current) return false;
+    savingFile.current = true;
+    try {
+      const name = `${(data.name || "showcase").replace(/[\/\\:*?"<>|]/g, "-")}.kinet.json`;
+      const destination = await chooseSaveFile(name, "application/json", ".json");
+      await writeSaveFile(destination, new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), name);
+      notify(destination ? "Project file saved" : "Project download started");
+      return true;
+    } catch (error) {
+      if (error.name !== "AbortError") notify(`Could not save project file: ${error.message}`);
+      return false;
+    } finally { savingFile.current = false; }
   };
   useEffect(() => {
     function key(e) {
@@ -383,17 +395,10 @@ export default function App() {
     saveReturnModal.current = modal;
     setModal("save-project");
   };
-  const saveProject = () => {
-    download(
-      new Blob([JSON.stringify(projectRef.current, null, 2)], {
-        type: "application/json",
-      }),
-      `${projectRef.current.name || "showcase"}.kinet.json`,
-    );
-    notify("Project file saved");
-  };
+  const saveProject = () => downloadProject(projectRef.current);
   return (
     <div className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}`}>
+      <HoverTooltip />
       {!libraryReady && !libraryError && <div className="library-loading" role="status">Opening your project…</div>}
       {view === "projects" ? <ProjectsPage records={records} currentId={currentId.current} onDismissError={() => setLibraryError("")}
         busy={libraryBusy || !libraryReady} error={libraryError}
@@ -466,7 +471,7 @@ export default function App() {
         <div className="header-actions">
           <span
             className="save-state"
-            title={
+            data-tooltip={
               saved
                 ? "Saved in this browser"
                 : "Saving, or browser storage full. Use Projects → Save project file."
@@ -654,9 +659,8 @@ export default function App() {
             Download “{project.name || "Untitled showcase"}” as a project file,
             including your images and settings. You can open it later to continue editing.
           </p>
-          <Button variant="primary" size="lg" className="full" onClick={() => {
-            saveProject();
-            setModal(saveReturnModal.current);
+          <Button variant="primary" size="lg" className="full" onClick={async () => {
+            if (await saveProject()) setModal(saveReturnModal.current);
           }}>
             <Icon name="save" /> Save project file
           </Button>

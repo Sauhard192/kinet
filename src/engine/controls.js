@@ -10,6 +10,7 @@ const control = (
 ) => ({ label, default: value, sliderRange, hardRange, step, unit });
 export const sharedControls = {
   shadowBlur: control("Blur", 1.4, [0, 10], [0, 20], 0.1),
+  shadowSpread: control("Spread", 0, [-10, 10], [-10, 10], 0.1),
   shadowOpacity: control("Opacity", 25, [0, 100]),
   shadowX: control("X offset", 0, [-10, 10], [-50, 50], 0.1),
   shadowY: control("Y offset", 1.3, [-10, 10], [-50, 50], 0.1),
@@ -30,6 +31,7 @@ export const sharedControls = {
   rowTilt: control("Row tilt", 30, [-90, 90], [-180, 180], 1, "°"),
   ringSize: control("Ring size", 80, [20, 400], [10, 800]),
   cardSize: control("Card size", 21, [8, 100], [1, 200]),
+  sizeContrast: control("Size contrast", 24, [0, 100]),
   fade: control("Back fade", 70, [0, 100]),
   perspective: control("Perspective", 18, [0, 100]),
   x: control("X", 0, [-50, 50], [-100, 100]),
