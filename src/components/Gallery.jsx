@@ -85,7 +85,6 @@ export default function Gallery({ current, onSelect, onClose, onOpenSearch }) {
                     selected={current === name}
                     key={name}
                     className="template"
-                    title={name}
                     hidden={searching && !matches.has(name)}
                     aria-pressed={current === name}
                     onClick={() => onSelect(name)}
