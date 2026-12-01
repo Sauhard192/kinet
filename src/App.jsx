@@ -134,7 +134,7 @@ export default function App() {
     const used = recordsRef.current.reduce((sum, row) => sum + (row.id === currentId.current ? 0 : row.bytes), 0);
     if (used + projectBytes(next) > PROJECT_STORAGE_LIMIT) {
       const message = "Not enough storage. Delete a project or use fewer images.";
-      setLibraryError(message); notify(message); return;
+      setLibraryError(message); notify(message); return false;
     }
     projectRef.current = next;
     setProject(next);
@@ -150,6 +150,7 @@ export default function App() {
       historyIndex.current = history.current.length - 1;
       refreshHistory((n) => n + 1);
     }
+    return true;
   };
   const selectTemplate = (name) => {
     change((p) => switchTemplate(p, name));
@@ -397,15 +398,16 @@ export default function App() {
         return;
       }
       const { media, failures, skipped, total } = result;
-      let replaced = 0;
+      let replaced = 0, stored = true;
       if (media.length) {
         const arr = replace ? Array(Math.max(base.count,media.length)).fill(null) : [...base.media];
         media.forEach((item,i)=> { if (base.media[slots[i]]) replaced++; arr[slots[i]]=item; });
-        change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" } : {
+        stored = change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" } : {
           ...base,media:arr,count:Math.max(base.count,...slots.slice(0,media.length).map((i)=>i+1)),
         });
       }
-      setUpload({stage:"result", total, uploaded:media.length, replaced, replace, failures, skipped});
+      // A batch that would overflow storage is rejected as a whole.
+      setUpload({stage:"result", total, uploaded:stored ? media.length : 0, replaced:stored ? replaced : 0, replace, failures, skipped});
     } catch (error) {
       if (uploadRun.current === token) { setUpload(null); notify(error.message); }
     } finally { if (uploadRun.current === token) uploadRun.current=null; }

@@ -1,4 +1,6 @@
 const MAX_SLOTS = 24;
+const MAX_SIDE = 4096;
+const REENCODE_BYTES = 2 * 1024 * 1024;
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 export function uploadSlots(project, target, replace = false) {
   if (target === "background") return [0];
@@ -22,14 +24,19 @@ async function decode(file) {
       image.src=url;
     });
     if (!image.naturalWidth || !image.naturalHeight || image.naturalWidth*image.naturalHeight>100000000) throw Error("Image dimensions are too large");
-    if (Math.max(image.naturalWidth,image.naturalHeight)>4096 && !/gif|svg/.test(file.type)) {
-      const scale=4096/Math.max(image.naturalWidth,image.naturalHeight);
+    // Projects are stored as base64 text inside a shared 100 MB budget, so
+    // oversized or heavy files are re-encoded as WebP. GIF and SVG keep their
+    // original bytes (animation / vector data would be lost).
+    const longest=Math.max(image.naturalWidth,image.naturalHeight);
+    if ((longest>MAX_SIDE || file.size>REENCODE_BYTES) && !/gif|svg/.test(file.type)) {
+      const scale=Math.min(1,MAX_SIDE/longest);
       const canvas=document.createElement("canvas");
       canvas.width=Math.round(image.naturalWidth*scale); canvas.height=Math.round(image.naturalHeight*scale);
       canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
       const src=canvas.toDataURL("image/webp",0.92);
       canvas.width=canvas.height=0;
-      return {src,name:file.name};
+      // Keep the re-encode when it had to shrink, or when it is actually smaller.
+      if (scale<1 || src.length<file.size*4/3) return {src,name:file.name};
     }
     return await new Promise((resolve,reject) => {
       const reader=new FileReader();
