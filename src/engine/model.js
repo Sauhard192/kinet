@@ -416,6 +416,9 @@ export function validateProject(p) {
     p = { ...p, templateStates };
   }
 
+  // A reverted change briefly saved projects as version 3; their data is
+  // version-2 compatible (extra "Frame" card ratios are simply ignored).
+  if (p?.version === 3) p = { ...p, version: 2 };
   if (
     !p ||
     ![1, 2].includes(p.version) ||
