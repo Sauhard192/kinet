@@ -177,7 +177,7 @@ window.edgeMaskFor = async function (template, t0 = 2, frames = 48, size = 1276)
 // ---- line-shimmer helpers ----
 flags.rotEps = 0; flags.quality = null;
 window.makeClean09 = async function () {
-  const img = new Image(); img.src = "/assets/images/placeholders/placeholder-09.png"; await img.decode();
+  const img = new Image(); img.src = "/assets/images/placeholders/placeholder-09.webp"; await img.decode();
   const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight;
   const g = c.getContext("2d"); orig.drawImage.call(g, img, 0, 0); const id = g.getImageData(0, 0, c.width, c.height), d = id.data, W = c.width, H = c.height;
   const fixCols = (x0, x1) => { for (let y = 0; y < H; y++) { const L = (y * W + x0 - 2) * 4, R = (y * W + x1 + 2) * 4; for (let x = x0; x <= x1; x++) { const t = (x - x0 + 2) / (x1 - x0 + 4), i = (y * W + x) * 4; for (let k = 0; k < 4; k++) d[i + k] = d[L + k] * (1 - t) + d[R + k] * t; } } };
@@ -199,7 +199,7 @@ window.renderSS = async function (T, t, { size, extra, ss = 1, mono = false }) {
 // Line-only signal = render(with 09 grid lines) - render(09 lines removed); per-tile energy over time.
 window.lineJitter2 = async function (T, f, { t0 = 2, frames = 36, size = 638, tile = 16, ss = 1 } = {}) {
   const only = (src) => ({ media: Array.from({ length: 30 }, () => ({ src })) });
-  const P9 = "/assets/images/placeholders/placeholder-09.png"; const W = size, nt = Math.ceil(W / tile); const S = [];
+  const P9 = "/assets/images/placeholders/placeholder-09.webp"; const W = size, nt = Math.ceil(W / tile); const S = [];
   for (let k = 0; k < frames; k++) {
     Object.assign(flags, { skipSecondClip: false, expand: 0, fullSource: false, noClip: false, mipBias: null, mipMode: "floor", rotEps: 0, quality: null }, f);
     const t = t0 + k / 60; const a = await renderSS(T, t, { size, extra: only(P9), ss }); const b = await renderSS(T, t, { size, extra: only(window.__p09clean), ss });
@@ -264,7 +264,7 @@ window.suite = async function (tag) {
   return out;
 };
 window.visuals = async function (tag) {
-  const only = { media: Array.from({ length: 30 }, () => ({ src: "/assets/images/placeholders/placeholder-09.png" })) };
+  const only = { media: Array.from({ length: 30 }, () => ({ src: "/assets/images/placeholders/placeholder-09.webp" })) };
   await strip("Film Strip", `strip-film-strip-${tag}.png`, { extra: only, x: 672, y: 672, tile: 48, k: 6 });
   for (const [T, t] of [["Center Stage", 2], ["Zoom Parallax", 0.9], ["Zoom Parallax", 2], ["Zoom Parallax", 3.1]])
     await frameAt(T, t, `faded-${T.toLowerCase().replace(" ", "-")}-t${t}-${tag}.png`);
