@@ -211,12 +211,21 @@ export function rememberTemplate(project) {
     },
   };
 }
+// Until the user uploads images, each template shows its own default count of
+// placeholder cards. Once they have, the count belongs to the project: switching
+// or resetting a template keeps it, so placeholders don't reappear and uploaded
+// images don't get hidden.
+export const hasUploadedMedia = (project) =>
+  (project.media ?? []).some((item) => item?.src);
+function keepProjectCount(project, next) {
+  return hasUploadedMedia(project) ? { ...next, count: project.count } : next;
+}
 export function switchTemplate(project, name) {
   const saved = rememberTemplate(project);
   const next = saved.templateStates[name] ?? templateDefaults(name);
   return {
     ...saved,
-    ...preserveSharedSettings(project, structuredClone(next)),
+    ...keepProjectCount(project, preserveSharedSettings(project, structuredClone(next))),
     ratio: project.ratio,
     template: name,
   };
@@ -224,7 +233,7 @@ export function switchTemplate(project, name) {
 export function resetTemplate(project) {
   return rememberTemplate({
     ...project,
-    ...preserveSharedSettings(project, templateDefaults(project.template)),
+    ...keepProjectCount(project, preserveSharedSettings(project, templateDefaults(project.template))),
     ratio: project.ratio,
   });
 }

@@ -45,7 +45,8 @@ test("template switching isolates every setting while retaining shared images an
   p.settings.radius = 22;
   const a = p;
   p = switchTemplate(p, "Sphere Wall");
-  assert.equal(p.count, 8);
+  // With uploaded images, the image count belongs to the project.
+  assert.equal(p.count, 14);
   assert.equal(p.media.length, 16);
   assert.equal(p.texts.length, 0);
   assert.equal(p.logo, null);
@@ -55,7 +56,7 @@ test("template switching isolates every setting while retaining shared images an
   p.media = moveMedia(p.media, 0, 2);
   const shared = p.media;
   p = switchTemplate(p, "Ring Orbit");
-  assert.equal(p.count, 14);
+  assert.equal(p.count, 4);
   assert.equal(p.settings.radius, 22);
   assert.equal(p.bg, a.bg);
   assert.equal(p.ratio, a.ratio);
@@ -66,6 +67,24 @@ test("template switching isolates every setting while retaining shared images an
   p = switchTemplate(p, "Sphere Wall");
   assert.equal(p.count, 4);
   assert.equal(p.settings.radius, 8);
+});
+test("without uploaded images each template shows its own default count", () => {
+  let p = initialProject();
+  p = switchTemplate(p, "Sphere Wall");
+  assert.equal(p.count, templateDefaults("Sphere Wall").count);
+  p = switchTemplate(p, "Ring Orbit");
+  assert.equal(p.count, templateDefaults("Ring Orbit").count);
+});
+test("uploaded images keep their count across switches and template resets", () => {
+  let p = initialProject();
+  p.media = Array.from({ length: 4 }, (_, i) => ({ name: "Image " + i, src: "test" + i }));
+  p.count = 4;
+  for (const name of ["Ring Orbit", "Sphere Wall", "Film Strip", "Grid Reveal"]) {
+    p = switchTemplate(p, name);
+    assert.equal(p.count, 4, name);
+  }
+  p = resetTemplate(p);
+  assert.equal(p.count, 4);
 });
 test("save/reload and legacy migration preserve template edits", () => {
   let p = initialProject();
