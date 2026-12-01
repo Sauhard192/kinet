@@ -58,6 +58,10 @@ export default function HoverTooltip() {
       } catch {
         keyboard = false;
       }
+      // A dialog moving focus to its first button as it opens is not the
+      // user choosing that button: only focus moved within the dialog counts.
+      const dialog = event.target.closest?.("dialog");
+      if (dialog && !dialog.contains(event.relatedTarget)) return;
       if (keyboard && next?.dataset.tooltip) show(next, "focus", 0);
     };
     const blur = (event) => {

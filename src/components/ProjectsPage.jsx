@@ -32,6 +32,8 @@ function Preview({ project }) {
   }, [project]);
   return <div className="project-library-preview">{failed ? <span>Preview unavailable</span> : <canvas ref={ref} aria-hidden="true" />}</div>;
 }
+// One decimal; anything stored shows at least 0.1 MB rather than 0.0.
+const megabytes = (bytes) => (bytes > 0 ? Math.max(0.1, bytes / 1024 / 1024).toFixed(1) : "0");
 function edited(date) {
   const minutes = Math.max(0, Math.floor((Date.now() - date) / 60000));
   if (minutes < 1) return "Edited just now";
@@ -68,7 +70,9 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
     };
   }, []);
   const total = records.reduce((sum, row) => sum + row.bytes, 0);
-  const percentage = Math.min(100, Math.round(total / PROJECT_STORAGE_LIMIT * 100));
+  const percentage = Math.min(100, total / PROJECT_STORAGE_LIMIT * 100);
+  const usedMB = megabytes(total);
+  const limitMB = PROJECT_STORAGE_LIMIT / 1024 / 1024;
   const sorted = [...records].sort((a, b) => (b.id === currentId) - (a.id === currentId) || b.updatedAt - a.updatedAt);
   const confirm = async () => {
     setWorking(true); setActionError("");
@@ -93,19 +97,20 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
       </div>
       <div className="projects-storage">
         <div className="projects-storage-heading">
-          <span data-tooltip={`${(total / 1024 / 1024).toFixed(1)} MB / 100 MB`}>{percentage}% of storage used</span>
+          <span data-tooltip={`${Math.round(percentage)}% of local storage`}>{usedMB} MB of {limitMB} MB used</span>
           {percentage >= 80 && <StorageWarning />}
         </div>
         <progress max="100" value={percentage} aria-label="Local project storage used" />
+        <p className="projects-storage-note text-helper">Saved in this browser only. Use Save in the editor to keep a backup file.</p>
       </div>
       {error && <div className="projects-notice" role="alert"><span>{error}</span><IconButton name="close" label="Dismiss warning" onClick={onDismissError} /></div>}
-      {records.length === 0 ? <div className="projects-empty"><h2>Your projects belong here</h2><p>Create a project or import a project file to get started.</p></div> :
+      {records.length === 0 ? <div className="projects-empty"><h2>Your projects belong here</h2><p>Create a project or import a project file to get started.</p><Button variant="primary" size="lg" disabled={busy} onClick={onNew}><Icon name="plus" />Create project</Button></div> :
         <div className="projects-grid">{sorted.map((record) => <article className="project-library-card" key={record.id}>
           <button className="project-library-open" disabled={busy} onClick={() => onOpen(record.id)} aria-label={`Open ${record.project.name}`}>
             <Preview project={record.project} />
             <span className="project-library-name">{record.project.name || "Untitled showcase"}</span>
           </button>
-          <div className="project-library-meta"><time dateTime={new Date(record.updatedAt).toISOString()}>{edited(record.updatedAt)}</time>
+          <div className="project-library-meta"><span className="project-library-details"><span>{megabytes(record.bytes)} MB</span><span aria-hidden="true">·</span><time dateTime={new Date(record.updatedAt).toISOString()}>{edited(record.updatedAt)}</time></span>
             {record.id === currentId && <span className="project-current">Current</span>}
             <details className="project-card-menu">
               <summary aria-label={`Actions for ${record.project.name}`}><Icon name="dotsHorizontal" /></summary>

@@ -345,6 +345,12 @@ export default function App() {
         setModal("template-search");
         return;
       }
+      // ⌘E / Ctrl+E opens Export, fields included (overrides the browser's own ⌘E).
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "e" && !blocked) {
+        e.preventDefault();
+        setModal("export");
+        return;
+      }
       if (
         (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !(toggle && undoKey)) ||
         e.target.isContentEditable ||
@@ -527,6 +533,7 @@ export default function App() {
             <Icon name="save" /><span>Save</span>
           </Button>
           <Button variant="primary" className="export-button"
+            title="Export (⌘E)"
             onClick={() => {
               setModal("export");
             }}
@@ -717,6 +724,10 @@ export default function App() {
             <p>
               <kbd>⌘ / Ctrl K</kbd>
               <span>Search templates · or press /</span>
+            </p>
+            <p>
+              <kbd>⌘ / Ctrl E</kbd>
+              <span>Export video</span>
             </p>
             <p>
               <kbd>Double-click</kbd>
