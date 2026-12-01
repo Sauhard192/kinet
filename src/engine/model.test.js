@@ -27,8 +27,9 @@ test("keyframes are inert at every playback time", () => {
     { time: 0, value: -20 },
     { time: 10, value: 20 },
   ];
-  p.settings.x = 7;
-  for (const time of [0, 5, 10, 20]) assert.equal(settingsAt(p, time).x, 7);
+  const plain = initialProject();
+  for (const time of [0, 5, 10, 20])
+    assert.deepEqual(settingsAt(p, time), settingsAt(plain, time));
   assert.equal(settingsAt(p, 5).radius, 3);
 });
 test("project roundtrip retains media, text and animation", () => {

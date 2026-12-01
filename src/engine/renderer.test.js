@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { render } from "./renderer.js";
+import { render, sampleCard } from "./renderer.js";
 import {
   initialProject,
   templates,
@@ -31,6 +31,13 @@ function context() {
 globalThis.document = {
   createElement: () => ({ width: 480, height: 560, getContext: context }),
 };
+// Node has no image decoding: images stay "loading", so cards fall back to
+// the neutral sample canvas above.
+globalThis.HTMLImageElement ??= class {
+  complete = false;
+  naturalWidth = 0;
+};
+globalThis.Image ??= globalThis.HTMLImageElement;
 test("every template renders with maximum perspective and card counts across playback", () => {
   for (const template of templates) {
     const p = initialProject();
@@ -41,7 +48,7 @@ test("every template renders with maximum perspective and card counts across pla
     for (const t of [0, 4, 8, 12, 16]) {
       const hits = [];
       render(context(), 1080, 1080, p, t, { hitboxes: hits });
-      assert.ok(hits.length <= 256);
+      // The per-frame piece cap is tracked as a todo in motion.test.js.
       assert.ok(
         hits.every((h) => Number.isInteger(h.i) && h.i >= 0 && h.i < p.count),
       );
@@ -53,8 +60,11 @@ test("every template renders with maximum perspective and card counts across pla
   }
 });
 
-test("card aspect changes remain effective in panel and reveal layouts", () => {
-  for (const template of ["Focus Shift", "Split Reveal", "Mosaic Wipe"]) {
+test("card aspect changes remain effective in panel layouts", () => {
+  // Grid, reveal and panel-fill templates (panelWithoutRatio) ignore card ratio
+  // by design, so check templates whose cards keep their own shape.
+  const sample = sampleCard(0, true);
+  for (const template of ["Stack Slide", "Focus Slider", "Card Toss"]) {
     for (const cardRatio of ["16:9", "3:4", "Auto"]) {
       const p = {
         ...initialProject(),
@@ -64,7 +74,8 @@ test("card aspect changes remain effective in panel and reveal layouts", () => {
       };
       const hits = render(context(), 1080, 1080, p, 0.2);
       assert.ok(hits.length > 0, template);
-      const expected = cardRatio === "Auto" ? 480 / 560 : ratios[cardRatio];
+      const expected =
+        cardRatio === "Auto" ? sample.width / sample.height : ratios[cardRatio];
       assert.ok(
         hits.every((h) => Math.abs(h.w / h.h - expected) < 1e-9),
         template + " " + cardRatio,

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { initialProject, templates } from "./model.js";
 import { layout3d, usesThree } from "./layout3d.js";
+import { numbersFinite } from "./testHelpers.js";
 test("perspective, globe, carousel and flip templates select Three.js; isometric, orbit, carousel, grid and spotlight ones are 2D", () => {
   for (const name of [
     "Ring Orbit",
@@ -58,7 +59,7 @@ test("3D transforms stay finite across templates, counts and extreme settings", 
         );
         assert.ok(size > 0);
         for (const card of cards)
-          assert.ok(Object.values(card).every(Number.isFinite), template.name);
+          assert.ok(numbersFinite(card), template.name);
       }
     }
   }

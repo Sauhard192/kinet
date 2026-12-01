@@ -23,7 +23,8 @@ test('Ring Orbit separates card size and radius, preserves every slot and loops'
 
 test('both Ring Orbit tilt axes rotate the whole composition, not individual poses', () => {
  const p=initialProject(), a=motionLayout(p,1);
- for (const key of ['tiltX','tiltY']) {
+ // tiltY is a hidden legacy setting; Tilt X and Tilt Z are the visible axes.
+ for (const key of ['tiltX','tiltZ']) {
   const b=motionLayout({...p,settings:{...p.settings,[key]:60}},1);
   assert.deepEqual(a.cards,b.cards);
   assert.notDeepEqual(a.rotation,b.rotation);

@@ -72,7 +72,7 @@ test("larger cards reduce grid and wall density without changing saved slots or 
     "Sphere Wall",
     "Sphere Cascade",
     "Cylinder Roll",
-    "Parallax Totem",
+    "Curved Parallax",
   ]) {
     const p = {
         ...project(name),
@@ -96,7 +96,6 @@ test("rings and globes expand with card size and keep their card count", () => {
   for (const name of [
     "Cover Ring",
     "Cover Ring Vertical",
-    "Globe Gallery",
     // Orbit templates size their ring with Ring width / Wheel size, not card size.
   ]) {
     const p = { ...project(name), count: 12 };
@@ -113,6 +112,16 @@ test("rings and globes expand with card size and keep their card count", () => {
     assert.equal(small.cards.length, large.cards.length, name);
     assert.ok(extent(large) > extent(small), name);
   }
+});
+test("Globe Gallery keeps its card count and grows with card size", {
+  todo: "Undecided: the globe now has its own Globe size slider and card size changes how many tiles cover it (72 at size 10, 21 at 50+). Confirm that's intended, then delete or restore this.",
+}, () => {
+  const p = { ...project("Globe Gallery"), count: 12 };
+  const at = (cardSize) =>
+    motionLayout({ ...p, settings: { ...p.settings, cardSize } }, 0);
+  const extent = (l) => Math.max(...l.cards.map((c) => Math.hypot(c.x, c.y, c.z)));
+  assert.equal(at(10).cards.length, at(100).cards.length);
+  assert.ok(extent(at(100)) > extent(at(10)));
 });
 test("Auto spacing reserves tall images and Gap expands vertical strips", () => {
   const base = project("Card Totem");

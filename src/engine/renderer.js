@@ -235,7 +235,7 @@ function cover(ctx, img, x, y, w, h) {
   );
 }
 const placeholderSources = Array.from({ length: 9 }, (_, index) =>
-  `${import.meta.env.BASE_URL}assets/images/placeholders/placeholder-${String(index + 1).padStart(2, "0")}.webp`,
+  `${import.meta.env?.BASE_URL ?? "/"}assets/images/placeholders/placeholder-${String(index + 1).padStart(2, "0")}.webp`,
 );
 
 export function sampleCard(index, mono = false) {
