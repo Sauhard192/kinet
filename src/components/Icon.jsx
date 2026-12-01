@@ -13,6 +13,7 @@ const assets = {
   dotsHorizontal: "dots-horizontal.svg",
   save: "save-01.svg",
   check: "check-circle.svg",
+  selectionCheck: "check.svg",
   image: "image-01.svg",
   grid: "layout.svg",
   sliders: "sliders.svg",

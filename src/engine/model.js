@@ -1,8 +1,10 @@
+import { normalizeTransitions } from "./transitions.js";
 import {
   defaultSettings,
   getTemplateControls,
   normalizeControlValue,
   assertControlValue,
+  templatePanels,
 } from "./controls.js";
 import sourceDefaults from "./templateDefaults.json" with { type: "json" };
 export const groups = [
@@ -15,8 +17,8 @@ export const groups = [
       ["Sphere Cascade", "wall"],
       ["Cylinder Roll", "wall"],
       ["Curved Parallax", "parallax"],
-      ["Spiral Stream", "spiral"],
-      ["Depth Stack Scroll", "depth"],
+      ["Cards Spiral", "spiral"],
+      ["Depth Scroll", "depth"],
       ["Cover Ring", "ring"],
       ["Cover Ring Vertical", "vertical"],
     ],
@@ -124,7 +126,7 @@ export const ratios = {
   "9:16": 9 / 16,
 };
 export const defaults = { ...defaultSettings };
-// Frame ratio, background, and ordered card media are shared across the project.
+// Frame ratio, background, intro/outro, and ordered card media are shared across the project.
 export const templateFields = [
   "duration",
   "count",
@@ -136,6 +138,7 @@ export const templateFields = [
   "logo",
   "keyframes",
 ];
+const panelRatios = { "16:9": "16:9", "1:1": "1:1", "4:3": "4:3", "3:4": "3:4", "4:5": "4:5", "9:16": "9:16", frame: "Frame", auto: "Auto" };
 export function templateDefaults(name) {
   const source = sourceDefaults[name];
   if (!source) throw Error("Unknown template.");
@@ -149,12 +152,13 @@ export function templateDefaults(name) {
   return {
     ratio: "1:1",
     duration: source.duration,
+    transitions: normalizeTransitions(null, source.duration),
     count: source.count,
     bg: p.background || "#101014",
     bg2: "#353941",
     bgMode: "Colour",
     bgImage: null,
-    cardRatio: "1:1",
+    cardRatio: panelRatios[p.cardAspect] && templatePanels[name] ? panelRatios[p.cardAspect] : "1:1",
     shadow: p.shadowEnabled || false,
     shadowColor: "#000000",
     settings,
@@ -179,8 +183,8 @@ export function templateSnapshot(project) {
   delete snapshot.keyframes.gradientAngle;
   return snapshot;
 }
-// The active project's background wins over legacy per-template backgrounds.
-function preserveBackground(project, next) {
+// Active shared values win over legacy per-template snapshots.
+function preserveSharedSettings(project, next) {
   const keyframes = { ...next.keyframes };
   delete keyframes.gradientAngle;
   if (project.keyframes?.gradientAngle) {
@@ -188,6 +192,7 @@ function preserveBackground(project, next) {
   }
   return {
     ...next,
+    transitions: structuredClone(project.transitions ?? normalizeTransitions(null, project.duration)),
     bg: project.bg,
     bg2: project.bg2,
     bgMode: project.bgMode,
@@ -210,7 +215,7 @@ export function switchTemplate(project, name) {
   const next = saved.templateStates[name] ?? templateDefaults(name);
   return {
     ...saved,
-    ...preserveBackground(project, structuredClone(next)),
+    ...preserveSharedSettings(project, structuredClone(next)),
     ratio: project.ratio,
     template: name,
   };
@@ -218,7 +223,7 @@ export function switchTemplate(project, name) {
 export function resetTemplate(project) {
   return rememberTemplate({
     ...project,
-    ...preserveBackground(project, templateDefaults(project.template)),
+    ...preserveSharedSettings(project, templateDefaults(project.template)),
     ratio: project.ratio,
   });
 }
@@ -297,11 +302,27 @@ export function validateProject(p) {
       } : {}) } };
   }
 
-  // Retired tunnel projects retain their media/settings using Spiral Stream.
-  if (p?.template === "Card Tunnel") p = { ...p, template: "Spiral Stream" };
+  if (p?.template === "Spiral Stream") p = { ...p, template: "Cards Spiral" };
+  if (p?.templateStates?.["Spiral Stream"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Cards Spiral"] ??= templateStates["Spiral Stream"];
+    delete templateStates["Spiral Stream"];
+    p = { ...p, templateStates };
+  }
+
+  if (p?.template === "Depth Stack Scroll") p = { ...p, template: "Depth Scroll" };
+  if (p?.templateStates?.["Depth Stack Scroll"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Depth Scroll"] ??= templateStates["Depth Stack Scroll"];
+    delete templateStates["Depth Stack Scroll"];
+    p = { ...p, templateStates };
+  }
+
+  // Retired tunnel projects retain their media/settings using Cards Spiral.
+  if (p?.template === "Card Tunnel") p = { ...p, template: "Cards Spiral" };
   if (p?.templateStates?.["Card Tunnel"]) {
     const templateStates = { ...p.templateStates };
-    templateStates["Spiral Stream"] ??= templateStates["Card Tunnel"];
+    templateStates["Cards Spiral"] ??= templateStates["Card Tunnel"];
     delete templateStates["Card Tunnel"];
     p = { ...p, templateStates };
   }
@@ -386,6 +407,14 @@ export function validateProject(p) {
     !p.keyframes
   )
     throw Error("This file is not a valid showcase project.");
+  // Bring older radius values into the expanded Cards Spiral range.
+  if (Number.isFinite(p.settings.spiralRadius)) {
+    const limit = (value) => Math.max(37.5, Math.min(300, value));
+    p = { ...p, settings: { ...p.settings, spiralRadius: limit(p.settings.spiralRadius) },
+      keyframes: { ...p.keyframes, ...(Array.isArray(p.keyframes.spiralRadius) ? {
+        spiralRadius: p.keyframes.spiralRadius.map((frame) => ({ ...frame, value: limit(frame.value) })),
+      } : {}) } };
+  }
   for (const [key, value] of Object.entries(p.settings))
     assertControlValue(p.template, key, value);
   for (const [key, list] of Object.entries(p.keyframes)) {
@@ -423,6 +452,7 @@ export function validateProject(p) {
     ...p,
     version: 2,
     templateStates: states,
+    transitions: normalizeTransitions(p.transitions, p.duration),
     settings: { ...templateDefaults(p.template).settings, ...p.settings },
   };
 }

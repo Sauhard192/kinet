@@ -1,269 +1,138 @@
-import { mod, mix, ease, ramp, pulse, stepped, hash } from "./math.js";
-import { footprint, gridCapacity, gridPage } from "./sizing.js";
-export function gridReveal(e, pop = false) {
-  const baseCols = Math.ceil(Math.sqrt(e.n * (pop ? 1.5 : 1))),
-    baseRows = Math.ceil(e.n / baseCols);
-  const base = Math.min(
-    (e.fw * 0.82) / baseCols,
-    ((e.fh * 0.82) / baseRows) * e.ratio,
-  );
-  const w = e.width(base),
-    g = gridCapacity(e, w),
-    page = gridPage(e, g.count);
-  for (let i = 0; i < g.count; i++) {
-    const p = mod(page.phase - (pop ? i / g.count : (i / g.count) * 0.2));
-    const show = pop
-      ? pulse(p, 0, 0.15, 0.66, 0.9)
-      : pulse(p, 0, 0.13, 0.68, 0.96);
-    e.add(page.offset + i, {
-      x: ((i % g.cols) - (g.cols - 1) / 2) * g.dx,
-      y: ((g.rows - 1) / 2 - Math.floor(i / g.cols)) * g.dy,
-      width: w,
-      scale: 0.001 + 0.999 * show,
-      opacity: show,
-    });
-  }
-}
-export function spotlightZoom(e) {
-  const cols = Math.ceil(Math.sqrt(e.n)),
-    w = e.width((Math.min(e.fw, e.fh * e.ratio) * 0.82) / cols),
-    g = gridCapacity(e, w);
-  const page = gridPage(e, g.count),
-    q = page.phase * g.count,
-    active = Math.floor(q),
-    focus = pulse(mod(q), 0, 0.25, 0.68, 1);
-  const hero = mix(w, Math.max(w, e.fitWidth * 0.96), focus),
-    f = footprint(e, hero);
-  const ax = ((active % g.cols) - (g.cols - 1) / 2) * f.dx,
-    ay = ((g.rows - 1) / 2 - Math.floor(active / g.cols)) * f.dy;
-  for (let i = 0; i < g.count; i++)
-    e.add(page.offset + i, {
-      x: ((i % g.cols) - (g.cols - 1) / 2) * f.dx - ax * focus,
-      y: ((g.rows - 1) / 2 - Math.floor(i / g.cols)) * f.dy - ay * focus,
-      width: i === active ? hero : w,
-      shade: i === active ? 1 : 1 - 0.45 * focus,
-    });
-}
-export function ticker(e) {
-  const w = e.width(4.2),
-    g = gridCapacity(e, w, { overscan: 3, area: 1.3 }),
-    angle = -0.105;
-  for (let row = 0; row < g.rows; row++)
-    for (let col = 0; col < g.cols; col++) {
-      const p = e.phase * e.n * (row % 2 ? 1 : -1),
-        x = (col - (g.cols - 1) / 2 - mod(p)) * g.dx,
-        y = (row - (g.rows - 1) / 2) * g.dy;
-      e.add(row * 7 + col + Math.floor(p), {
-        x: x * Math.cos(angle) - y * Math.sin(angle),
-        y: x * Math.sin(angle) + y * Math.cos(angle),
-        rz: angle,
-        width: w,
-      });
-    }
-}
-export function columnDrift(e) {
-  const w = e.width((e.fw - 1.6) / 3),
-    g = gridCapacity(e, w, { area: 1 }),
-    rows = Math.min(32, g.rows + 3);
-  for (let col = 0; col < g.cols; col++)
-    for (let row = 0; row < rows; row++) {
-      const p = e.phase * e.n * (col % 2 ? -1 : 1);
-      e.add(col * 7 + row + Math.floor(p), {
-        x: (col - (g.cols - 1) / 2) * g.dx,
-        y: (row - (rows - 1) / 2 - mod(p)) * g.dy,
-        width: w,
-      });
-    }
-}
-export function feedScroll(e) {
-  const w = e.width(4.6),
-    f = footprint(e, w),
-    lanes = Math.min(3, Math.max(1, Math.floor(e.fw / f.dx)));
-  const count = Math.min(48, Math.max(3, Math.ceil(e.fh / f.dy) + 3)),
-    cursor = stepped(e.phase, e.n, 0.15) * e.n;
-  for (let i = 0; i < count; i++) {
-    const logical = i + Math.floor(cursor),
-      lane = Math.floor(hash(mod(logical, e.n)) * lanes);
-    e.add(logical, {
-      x: (lane - (lanes - 1) / 2) * f.dx,
-      y: (i - (count - 1) / 2 - mod(cursor)) * f.dy,
-      width: w,
-    });
-  }
-}
-export function diagonalCarousel(e) {
-  const w = e.width(3.7),
-    f = footprint(e, w),
-    total = Math.max(e.n, Math.ceil((e.fw + e.fh) / f.diameter) + 3),
-    cursor = e.phase * e.n;
-  const pitch = Math.min(f.dx, f.dy);
-  for (let i = 0; i < total; i++) {
-    const d = (i - (total - 1) / 2 - mod(cursor)) * pitch;
-    e.add(i + Math.floor(cursor), { x: d, y: -d, width: w });
-  }
-}
-export function mosaicMarquee(e) {
-  const big = e.width(5.5),
-    small = e.width(2.55),
-    b = footprint(e, big),
-    s = footprint(e, small);
-  const railOffset = (big + small) / 2 + b.gap,
-    groupPitch = big + small + 2 * b.gap;
-  const groups = Math.min(24, Math.max(3, Math.ceil(e.fw / groupPitch) + 2)),
-    cursor = e.phase * e.n;
-  for (let j = 0; j < groups; j++) {
-    const x = (j - (groups - 1) / 2 - mod(cursor)) * groupPitch,
-      id = (j + Math.floor(cursor)) * 3;
-    e.add(id, { x, width: big });
-    e.add(id + 1, { x: x + railOffset, y: s.dy / 2, width: small });
-    e.add(id + 2, { x: x + railOffset, y: -s.dy / 2, width: small });
-  }
-}
-export function spread(e, vertical = false) {
-  const amount = pulse(e.phase, 0.08, 0.4, 0.68, 0.98),
-    w = e.width(mix(4, 2.6, amount)),
-    g = gridCapacity(e, e.width(2.6)),
-    f = footprint(e, w);
-  const page = gridPage(e, g.count);
-  for (let i = 0; i < g.count; i++) {
-    const col = i % g.cols,
-      row = Math.floor(i / g.cols),
-      stagger = ease(Math.max(0, amount - row * 0.025));
-    const x = (col - (g.cols - 1) / 2) * (vertical ? f.dy : f.dx) * stagger,
-      y = (row - (g.rows - 1) / 2) * (vertical ? f.dx : f.dy) * stagger;
-    e.add(page.offset + i, {
-      x: vertical ? y : x,
-      y: vertical ? x : y,
-      z: -i * 0.003,
-      width: w,
-    });
-  }
-}
-export function gridZoomStrip(e) {
-  const small = e.width(2.8),
-    g = gridCapacity(e, small),
-    expand = pulse(e.phase, 0.12, 0.35, 0.72, 0.98);
-  const w = small * (1 + expand),
-    f = footprint(e, w),
-    moveX = ramp(expand, 0, 0.7),
-    moveY = ramp(expand, 0.7, 1),
-    page = gridPage(e, g.count);
-  for (let i = 0; i < g.count; i++) {
-    const gx = ((i % g.cols) - (g.cols - 1) / 2) * f.dx,
-      gy = ((g.rows - 1) / 2 - Math.floor(i / g.cols)) * f.dy;
-    const sx = (i - (g.count - 1) / 2) * f.dx - Math.sin(e.t) * f.dx * expand;
-    e.add(page.offset + i, {
-      x: mix(gx, sx, moveX),
-      y: gy * (1 - moveY),
-      width: w,
-    });
-  }
-}
-export function focusShift(e) {
+import { mod, ease, hash, TAU, edge } from "./math.js";
+import { footprint, gridPage } from "./sizing.js";
+const ISO_ANGLE = (34 * Math.PI) / 180;
+export function isoCascade(e) {
+  const s = e.s;
+  const direction = Math.round(Math.min(3, Math.max(0, s.isoDirection ?? 0)));
+  const isStepped = Math.round(s.isoMotion ?? 0) === 1;
+  const descending = direction >= 2;
+  const travel = direction === 1 || direction === 3 ? -1 : 1;
+  const shear = (descending ? -1 : 1) * Math.min(0.9, Math.max(0, (s.isoTilt ?? 70) / 100));
+  const height = Math.max(0.05, s.cardSize / 10);
+  const pitch = Math.max(0.05, (height * Math.max(5, s.isoSpacing ?? 40)) / 100);
+  // Kinet's y axis points up: the ascending ribbon runs up-right.
+  const ux = Math.cos(ISO_ANGLE),
+    uy = (descending ? -1 : 1) * Math.sin(ISO_ANGLE);
+  let widest = 0;
+  for (let i = 0; i < e.n; i++) widest = Math.max(widest, e.aspect(i));
+  const reach =
+    (Math.hypot(e.fw, e.fh) / 2) * (100 / Math.max(10, s.zoom ?? 100)) +
+    ((Math.abs(s.x ?? 0) + Math.abs(s.y ?? 0)) / 100) * Math.max(e.fw, e.fh) +
+    height * (Math.max(1, widest) + Math.abs(shear) * widest);
+  const span = Math.min(200, Math.ceil(reach / pitch) + 1);
   const cursor = e.phase * e.n,
-    active = Math.floor(cursor),
-    transition = ramp(mod(cursor), 0.72, 1);
-  const hero = e.width(6.2),
-    small = e.width(2.25),
-    f = footprint(e, small),
-    gap = footprint(e, hero).gap;
-  const left = -(small + gap) / 2,
-    right = (hero + gap) / 2,
-    rows = Math.min(
-      Math.max(0, e.n - 1),
-      Math.max(1, Math.floor((e.fh * 0.88) / f.dy)),
-    );
-  e.add(active, { x: e.n === 1 ? 0 : left, width: hero });
-  e.add(active + 1, {
-    x: e.n === 1 ? 0 : left,
-    width: hero,
-    z: 0.01,
-    opacity: transition,
-  });
-  for (let j = 0; j < rows; j++)
-    e.add(active + 1 + j, {
-      x: right,
-      y: ((rows - 1) / 2 - j) * f.dy,
-      width: small,
-    });
-}
-export function zoomParallax(e) {
-  const cursor = e.phase * e.n,
-    active = Math.floor(cursor),
-    f = mod(cursor),
-    transition = ramp(f, 0.72, 1);
-  e.add(active, {
-    width: e.fitWidth * (1.06 + 0.12 * f),
-    x: (f - 0.5) * 0.3,
-    z: 0,
-  });
-  e.add(active + 1, {
-    width: e.fitWidth * 1.06,
-    x: (0.5 - f) * 0.3,
-    z: 0.01,
-    opacity: transition,
-  });
-}
-export function splitReveal(e) {
-  const cursor = e.phase * Math.ceil(e.n / 2),
-    pair = Math.floor(cursor) * 2,
-    f = mod(cursor),
-    w = e.width(4.3),
-    pitch = footprint(e, w).dx;
-  for (let side = 0; side < 2; side++) {
-    e.add(pair + side, { x: (side - 0.5) * pitch, width: w });
-    const open = ramp(f, 0.05 + side * 0.14, 0.62 + side * 0.14);
-    e.add(pair + side + 2, {
-      x: (side - 0.5) * pitch,
-      width: w,
-      z: 0.01,
-      clipX: side ? 1 - open : 0,
-      clipW: open,
+    beat = Math.floor(cursor),
+    local = cursor - beat;
+  for (let h = beat - span; h <= beat + span; h++) {
+    let offset;
+    if (isStepped) {
+      // Cards nearest the centre lead and the rest follow, then everything
+      // settles for a hold before the next beat.
+      const rel = beat - h;
+      const delay = 0.12 + Math.min(Math.abs(rel), 6) * 0.035;
+      offset = rel + ease((local - delay) / 0.5);
+    } else offset = cursor - h;
+    const along = offset * pitch;
+    const i = mod(h, Math.max(1, e.n));
+    e.add(h, {
+      x: along * travel * ux,
+      y: along * travel * uy,
+      z: along * 0.001,
+      width: height * e.aspect(i),
+      shear,
     });
   }
 }
 
-export function wipe(e, variant) {
+// Iso Focus: two sheared stacks either side of an isolated centre card. Each
+// beat the ribbon steps one slot (centre cards lead, the rest ripple after),
+// so a new card slides out of one stack into the spotlight and on into the
+// other. Focus gap opens space around the centre; Center scale enlarges it.
+// Direction: 1 down-left (default), 0 up-right.
+export function isoFocus(e) {
+  const s = e.s;
+  const height = Math.max(0.05, s.cardSize / 10);
+  const shear = Math.min(0.9, Math.max(0, (s.isoTilt ?? 20) / 100));
+  const pitch = Math.max(0.05, (height * Math.max(5, s.isoSpacing ?? 20)) / 100);
+  const gap = (height * (s.focusGap ?? 85)) / 100;
+  const boost = (s.centerScale ?? 100) / 100;
+  const axis = Math.round(s.isoDirection ?? 1) === 0 ? -1 : 1;
+  const ux = Math.cos(ISO_ANGLE) * axis,
+    uy = Math.sin(ISO_ANGLE) * axis;
+  let widest = 0;
+  for (let i = 0; i < e.n; i++) widest = Math.max(widest, e.aspect(i));
+  const reach =
+    (Math.hypot(e.fw, e.fh) / 2) * (100 / Math.max(10, s.zoom ?? 100)) +
+    ((Math.abs(s.x ?? 0) + Math.abs(s.y ?? 0)) / 100) * Math.max(e.fw, e.fh) +
+    height * Math.max(1, boost) * (Math.max(1, widest) + shear * widest);
+  const span = Math.min(200, Math.ceil((reach + gap) / pitch) + 2);
   const cursor = e.phase * e.n,
-    active = Math.floor(cursor),
-    f = mod(cursor),
-    w = e.fitWidth;
-  e.add(active, { width: w });
-  if (variant === "diagonal") {
-    const open = ramp(f, 0.25, 0.92);
-    e.add(active + 1, {
-      width: w,
-      z: 0.01,
-      clipW: open * 1.25,
-      diagonal: 0.25,
+    beat = Math.floor(cursor),
+    local = cursor - beat;
+  for (let h = beat - span; h <= beat + span; h++) {
+    const rel = h - beat;
+    const delay = 0.15 + Math.min(Math.abs(rel), 5) * 0.04;
+    const k = rel - ease((local - delay) / 0.5);
+    const along = k * pitch + gap * Math.max(-1, Math.min(1, k));
+    const i = mod(h, Math.max(1, e.n));
+    e.add(h, {
+      x: along * ux,
+      y: along * uy,
+      z: -k * 0.001,
+      width: height * e.aspect(i),
+      scale: 1 + (boost - 1) * Math.max(0, 1 - Math.abs(k)),
+      shear,
     });
-  } else if (variant === "stripe") {
-    for (let strip = 0; strip < 7; strip++) {
-      const open = ramp(f, 0.12 + strip * 0.045, 0.6 + strip * 0.045);
-      e.add(active + 1, {
-        width: w,
-        z: 0.01,
-        clipX: strip / 7,
-        clipW: 1 / 7,
-        clipH: open,
-      });
-    }
-  } else {
-    for (let row = 0; row < 4; row++)
-      for (let col = 0; col < 4; col++) {
-        const open = ramp(
-          f,
-          0.1 + (row + col) * 0.04,
-          0.57 + (row + col) * 0.04,
-        );
-        e.add(active + 1, {
-          width: w,
-          z: 0.01,
-          clipX: (col + 0.5 - open * 0.5) / 4,
-          clipY: (row + 0.5 - open * 0.5) / 4,
-          clipW: open / 4,
-          clipH: open / 4,
-        });
-      }
+  }
+}
+
+// Iso Orbit: a 3x3 card grid lying in an isometric plane. The plane swings
+// back and forth (or spins fully) about its vertical axis while every card
+// bobs on its own phase. Tilt flattens the plane; Spacing opens the grid;
+// Float sets the bob height. Cards nearer the viewer draw on top.
+export function isoOrbit(e) {
+  const s = e.s,
+    c30 = Math.cos(Math.PI / 6);
+  const tilt = Math.max(0.05, (s.isoTilt ?? 55) / 100);
+  const spacing = Math.max(0, (s.isoSpacing ?? 18) / 100);
+  const floatAmp = (s.float ?? 2.5) / 10;
+  let aspect = 0;
+  for (let i = 0; i < Math.min(9, e.n); i++) aspect = Math.max(aspect, e.aspect(i));
+  const colPitch = aspect * (1 + spacing),
+    rowPitch = 1 + spacing;
+  const extent = Math.hypot(colPitch, rowPitch) + Math.hypot(aspect, 1) / 2;
+  const halfX = Math.SQRT2 * c30 * extent,
+    halfY = Math.SQRT2 * c30 * tilt * extent;
+  // Fit the swept footprint inside the frame (6% margin), then breathe a little.
+  const margin = 0.6;
+  const scale =
+    Math.min((e.fw / 2 - margin) / halfX, (e.fh / 2 - margin - floatAmp) / halfY) * 0.85;
+  const angle =
+    Math.round(s.isoMotion ?? 0) === 1
+      ? e.t
+      : (((s.swingAngle ?? 30) * Math.PI) / 180) * Math.sin(e.t);
+  const cos = Math.cos(angle),
+    sin = Math.sin(angle);
+  // Canvas-space affine (y down): rotate in-plane, turn 45 degrees, squash by tilt.
+  const a = (cos - sin) * c30,
+    b = (cos + sin) * c30 * tilt,
+    c = (-sin - cos) * c30,
+    d = (-sin + cos) * c30 * tilt;
+  // More than nine slots: page through them, fading the grid at each turn.
+  const page = e.n > 9 ? gridPage(e, 9) : null;
+  for (let cell = 0; cell < 9; cell++) {
+    const slot = cell + (page ? page.offset : 0);
+    const gx = ((cell % 3) - 1) * colPitch,
+      gy = (Math.floor(cell / 3) - 1) * rowPitch;
+    const depth = gx * b + gy * d;
+    const bob = floatAmp * Math.sin(e.t + hash(cell + 17) * TAU);
+    e.add(slot, {
+      x: (gx * a + gy * c) * scale,
+      y: -(depth * scale - bob),
+      z: depth,
+      width: scale * e.aspect(mod(slot, Math.max(1, e.n))),
+      opacity: page ? edge(page.phase, 0.08) : 1,
+      matrix: [a, b, c, d],
+    });
   }
 }

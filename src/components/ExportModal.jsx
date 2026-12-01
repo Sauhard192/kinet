@@ -73,8 +73,8 @@ export default function ExportModal({ project, onClose, onStart }) {
       await writeSaveFile(destination, blob, name);
       setResult({ blob, name, summary: exportSummary(snapshot, settings) });
     } catch (e) {
-      if (!controller.current.signal.aborted && e.name !== "AbortError")
-        setError(e.message || "Export failed. Please try again.");
+      if (!controller.current.signal.aborted && e?.name !== "AbortError")
+        setError(e?.message || (typeof e === "string" && e) || "Export failed. Please try again.");
     } finally {
       active.current = false;
       setProgress(null);

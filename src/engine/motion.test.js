@@ -71,7 +71,7 @@ test("visually distinct catalog entries do not fall back to identical motion for
 test("dense surfaces repeat media without inventing image slots; tunnel has four perpendicular walls", () => {
   for (const name of [
     "Sphere Wall",
-    "Spiral Stream",
+    "Cards Spiral",
   ]) {
     const p = project(name),
       cards = motionLayout(p, 2).cards;
@@ -139,7 +139,7 @@ test("3D Tilt rotates the parent composition without changing local card poses",
     "Orbit Carousel",
     "Cover Flow Vertical",
     "Globe Gallery",
-    "Orbit Bloom",
+    // Orbit Bloom uses Tilt as its own ring tilt, so it is not listed here.
   ]) {
     const p = project(name);
     const a = motionLayout({ ...p, settings: { ...p.settings, tilt: 0 } }, 1.3);

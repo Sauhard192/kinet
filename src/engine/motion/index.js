@@ -1,12 +1,19 @@
+import { applyTransitions } from "../transitions.js";
 import sourceDefaults from "../templateDefaults.json" with { type: "json" };
 import { settingsAt, ratios, templates } from "../model.js";
+import { templatePanels } from "../controls.js";
 import { mod, TAU } from "./math.js";
 import * as depth from "./depth.js";
 import { curvedParallax } from "./curvedParallax.js";
 import { cylinderRoll } from "./cylinder.js";
-import * as orbit from "./orbits.js";
-import * as scene from "./scenes.js";
 import * as flat from "./flat.js";
+import * as multi from "./multiscene.js";
+import * as orbit2d from "./orbit2d.js";
+import * as flow from "./carousel2d.js";
+import * as grid from "./grid2d.js";
+import * as focus from "./focus2d.js";
+import * as reveal from "./reveal2d.js";
+import * as stack from "./stack2d.js";
 
 // Explicit per-template dispatch: no fallback to a generic animation family.
 export const motions = {
@@ -16,60 +23,60 @@ export const motions = {
   "Sphere Cascade": [depth.sphereCascade, "three"],
   "Cylinder Roll": [cylinderRoll, "three"],
   "Curved Parallax": [curvedParallax, "three"],
-  "Spiral Stream": [depth.spiral, "three"],
-  "Depth Stack Scroll": [depth.depthScroll, "three"],
+  "Cards Spiral": [depth.spiral, "three"],
+  "Depth Scroll": [depth.depthScroll, "three"],
   "Cover Ring": [(e) => depth.coverRing(e), "three"],
   "Cover Ring Vertical": [(e) => depth.coverRing(e, true), "three"],
-  "Triple Scene": [scene.tripleScene, "three"],
-  "Collage Reel": [scene.collageReel, "three"],
-  "Fan Shuffle": [scene.fanShuffle, "three"],
-  "Sweep Ring": [scene.sweepRing, "three"],
-  "Grid Zoom Strip": [flat.gridZoomStrip, "flat"],
-  "Spread Rows": [(e) => flat.spread(e), "flat"],
-  "Spread Columns": [(e) => flat.spread(e, true), "flat"],
-  "Iso Cascade": [(e) => depth.isoCascade(e), "three"],
-  "Iso Focus": [(e) => depth.isoCascade(e, true), "three"],
-  "Iso Orbit": [depth.isoOrbit, "three"],
-  "Orbit Showcase": [(e) => orbit.orbitShowcase(e), "three"],
-  "Orbit Bloom": [(e) => orbit.orbitShowcase(e, true), "three"],
-  "Orbit Carousel": [orbit.orbitCarousel, "three"],
-  "Photo Orbit": [orbit.photoOrbit, "three"],
-  "Focus Orbit": [orbit.focusOrbit, "three"],
-  "Vortex Spin": [orbit.vortex, "three"],
-  "Wheel Spin": [(e) => orbit.wheel(e), "three"],
-  "Wheel Spin Bottom": [(e) => orbit.wheel(e, "bottom"), "three"],
-  "Card Totem": [(e) => depth.ribbon(e, true), "three"],
-  "Film Strip": [(e) => depth.ribbon(e), "three"],
-  "Wheel Carousel": [(e) => orbit.wheel(e, "carousel"), "three"],
-  "Cover Flow": [(e) => orbit.coverFlow(e), "three"],
-  "Cover Flow Vertical": [(e) => orbit.coverFlow(e, true), "three"],
-  "Carousel Flow": [orbit.carouselFlow, "three"],
-  "Diagonal Carousel": [flat.diagonalCarousel, "flat"],
-  "Focus Slider": [orbit.focusSlider, "three"],
-  "Mosaic Marquee": [flat.mosaicMarquee, "flat"],
-  "Grid Reveal": [(e) => flat.gridReveal(e), "flat"],
-  "Spotlight Zoom": [flat.spotlightZoom, "flat"],
-  "Flip Grid": [depth.flipGrid, "three"],
-  "Pop Grid": [(e) => flat.gridReveal(e, true), "flat"],
-  "Ticker Loop": [flat.ticker, "flat"],
-  "Ticker Tilt": [depth.tickerTilt, "three"],
-  "Column Drift": [flat.columnDrift, "flat"],
-  "Feed Scroll": [flat.feedScroll, "flat"],
-  "Center Stage": [scene.centerStage, "three"],
-  "Focus Shift": [flat.focusShift, "flat"],
-  "Deck Peel": [scene.deckPeel, "three"],
-  "Zoom Parallax": [flat.zoomParallax, "flat"],
-  "Diagonal Wipe": [(e) => flat.wipe(e, "diagonal"), "flat"],
-  "Stripe Reveal": [(e) => flat.wipe(e, "stripe"), "flat"],
-  "Split Reveal": [flat.splitReveal, "flat"],
-  "Mosaic Wipe": [(e) => flat.wipe(e, "mosaic"), "flat"],
-  "Stack Slide": [scene.stackSlide, "three"],
-  "Cascade Drop": [scene.cascadeDrop, "three"],
-  "Cascade Deck": [scene.cascadeDeck, "three"],
-  "Image Trail": [scene.imageTrail, "three"],
-  "Poster Burst": [scene.posterBurst, "three"],
-  "Card Toss": [scene.cardToss, "three"],
-  "Position Dance": [scene.positionDance, "three"],
+  "Triple Scene": [multi.tripleScene, "flat"],
+  "Collage Reel": [multi.collageReel, "flat"],
+  "Fan Shuffle": [multi.fanShuffle, "flat"],
+  "Sweep Ring": [multi.sweepRing, "flat"],
+  "Grid Zoom Strip": [multi.gridZoomStrip, "flat"],
+  "Spread Rows": [(e) => multi.spreadLanes(e), "flat"],
+  "Spread Columns": [(e) => multi.spreadLanes(e, true), "flat"],
+  "Iso Cascade": [flat.isoCascade, "flat"],
+  "Iso Focus": [flat.isoFocus, "flat"],
+  "Iso Orbit": [flat.isoOrbit, "flat"],
+  "Orbit Showcase": [orbit2d.orbitShowcase, "flat"],
+  "Orbit Bloom": [orbit2d.orbitBloom, "flat"],
+  "Orbit Carousel": [orbit2d.orbitCarousel, "flat"],
+  "Photo Orbit": [orbit2d.photoOrbit, "flat"],
+  "Focus Orbit": [orbit2d.focusOrbit, "flat"],
+  "Vortex Spin": [orbit2d.vortexSpin, "flat"],
+  "Wheel Spin": [orbit2d.wheelSpin, "flat"],
+  "Wheel Spin Bottom": [orbit2d.wheelSpinBottom, "flat"],
+  "Card Totem": [flow.cardTotem, "flat"],
+  "Film Strip": [flow.filmStrip, "flat"],
+  "Wheel Carousel": [flow.wheelCarousel, "flat"],
+  "Cover Flow": [flow.coverFlowH, "flat"],
+  "Cover Flow Vertical": [flow.coverFlowV, "flat"],
+  "Carousel Flow": [flow.carouselFlow, "flat"],
+  "Diagonal Carousel": [flow.diagonalCarousel, "flat"],
+  "Focus Slider": [flow.focusSlider, "flat"],
+  "Mosaic Marquee": [flow.mosaicMarquee, "flat"],
+  "Grid Reveal": [grid.gridReveal, "flat"],
+  "Spotlight Zoom": [grid.spotlightZoom, "flat"],
+  "Flip Grid": [grid.flipGrid, "flat"],
+  "Pop Grid": [grid.popGrid, "flat"],
+  "Ticker Loop": [grid.tickerLoop, "flat"],
+  "Ticker Tilt": [grid.tickerTilt, "flat"],
+  "Column Drift": [grid.columnDrift, "flat"],
+  "Feed Scroll": [grid.feedScroll, "flat"],
+  "Center Stage": [focus.centerStage, "flat"],
+  "Focus Shift": [focus.focusShift, "flat"],
+  "Deck Peel": [focus.deckPeel, "flat"],
+  "Zoom Parallax": [focus.zoomParallax, "flat"],
+  "Diagonal Wipe": [reveal.diagonalWipe, "flat"],
+  "Stripe Reveal": [reveal.stripeReveal, "flat"],
+  "Split Reveal": [reveal.splitReveal, "flat"],
+  "Mosaic Wipe": [reveal.mosaicWipe, "flat"],
+  "Stack Slide": [stack.stackSlide, "flat"],
+  "Cascade Drop": [stack.cascadeDrop, "flat"],
+  "Cascade Deck": [stack.cascadeDeck, "flat"],
+  "Image Trail": [stack.imageTrail, "flat"],
+  "Poster Burst": [stack.posterBurst, "flat"],
+  "Card Toss": [stack.cardToss, "flat"],
+  "Position Dance": [stack.positionDance, "flat"],
 };
 // Match the exposed Tilt controls, plus existing globe/bloom tilt behavior.
 const compositionTilt = new Set([
@@ -153,11 +160,15 @@ export function motionLayout(project, time, { aspectFor } = {}) {
     clipW: 1,
     clipH: 1,
     diagonal: 0,
+    clipPoly: null,
+    fill: null,
+    shear: 0,
+    matrix: null,
     ...v,
   });
   e.add = (i, v) => e.cards.push(e.pose(i, v));
   if (e.n > 0) entry[0](e);
-  if (!["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax", "Globe Gallery"].includes(project.template) && compositionTilt.has(project.template)) {
+  if (!["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax", "Globe Gallery"].includes(project.template) && compositionTilt.has(project.template) && !templatePanels[project.template]) {
     const angle = (-s.tilt * Math.PI) / 180;
     if (entry[1] === "three") {
       // Three.js applies this parent rotation to positions and card faces together.
@@ -172,6 +183,13 @@ export function motionLayout(project, time, { aspectFor } = {}) {
         card.y = x * sin + y * cos;
         card.rz += angle;
       }
+    }
+  }
+  applyTransitions(e.cards, project, time, fw, fh);
+  if (entry[1] === "flat") {
+    for (const card of e.cards) {
+      card.x += card.transitionX || 0;
+      card.y += card.transitionY || 0;
     }
   }
   return {

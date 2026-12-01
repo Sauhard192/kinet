@@ -13,6 +13,110 @@ function imageFor(src) {
   const i = cache.get(src);
   return i.complete && i.naturalWidth ? i : null;
 }
+// Pre-shrunk copies of each still image, each half the size of the last.
+// Canvas drawImage samples a big image drawn small with a plain bilinear
+// filter, so thin bright details (lines, text, grain) skip pixels unevenly
+// and shimmer as a card moves. Drawing from the copy nearest the on-screen
+// size keeps every shrink under 2x, which the filter handles cleanly.
+const mipCache = new WeakMap();
+function mipLevel(img, level) {
+  if (level <= 0 || !(img instanceof HTMLImageElement)) return img;
+  let levels = mipCache.get(img);
+  if (!levels) mipCache.set(img, (levels = [img]));
+  for (let k = levels.length; k <= level; k++) {
+    const prev = levels[k - 1],
+      { width, height } = imageSize(prev);
+    if (width < 16 || height < 16) return prev;
+    const next = document.createElement("canvas");
+    next.width = Math.max(1, Math.round(width / 2));
+    next.height = Math.max(1, Math.round(height / 2));
+    const g = next.getContext("2d");
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = "high";
+    g.drawImage(prev, 0, 0, next.width, next.height);
+    levels.push(next);
+  }
+  return levels[level];
+}
+// Copy `crop` of `img` from the given pre-shrunk copy: [source, sx, sy, sw, sh].
+function cropFrom(img, level, crop) {
+  const source = mipLevel(img, level),
+    full = imageSize(img),
+    small = imageSize(source),
+    kx = small.width / full.width,
+    ky = small.height / full.height;
+  return [source, crop.x * kx, crop.y * ky, crop.width * kx, crop.height * ky];
+}
+// Scratch layer for blending faded cards, reused by every card.
+let layer;
+// Draw the `crop` part of `img` into the (w × h) card at the origin. Between
+// two pre-shrunk sizes, blend the larger and smaller copy by how far the
+// on-screen size sits between them. Picking just one copy lets thin lines
+// flash sharp then soft as a card moves or scales; the blend keeps them steady.
+function drawCard(ctx, img, crop, w, h) {
+  if (!(img instanceof HTMLImageElement)) {
+    ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, -w / 2, -h / 2, w, h);
+    return;
+  }
+  const m = ctx.getTransform(),
+    onScreen = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) * Math.min(w, h),
+    perPixel = Math.min(crop.width, crop.height) / Math.max(1, onScreen),
+    exact = Math.max(0, Math.log2(perPixel)),
+    level = Math.floor(exact),
+    mix = exact - level,
+    near = cropFrom(img, level, crop),
+    far = cropFrom(img, level + 1, crop),
+    dest = [-w / 2, -h / 2, w, h];
+  if (mix <= 0.01 || far[0] === near[0]) {
+    ctx.drawImage(...near, ...dest);
+    return;
+  }
+  const alpha = ctx.globalAlpha;
+  if (alpha >= 0.999) {
+    // Opaque card: the smaller copy simply goes on top at the blend amount.
+    // It is enlarged, which a plain bilinear filter does cleanly; the "high"
+    // setting would switch to a much slower bicubic filter for no visible gain.
+    ctx.drawImage(...near, ...dest);
+    ctx.globalAlpha = mix;
+    ctx.imageSmoothingQuality = "medium";
+    ctx.drawImage(...far, ...dest);
+    ctx.imageSmoothingQuality = "high";
+    ctx.globalAlpha = alpha;
+    return;
+  }
+  // Faded card: blend at full opacity on a layer in screen space, then copy
+  // it pixel for pixel, so the card's opacity applies once, not twice.
+  const xs = [], ys = [];
+  for (const [u, v] of [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]) {
+    xs.push(m.a * u + m.c * v + m.e);
+    ys.push(m.b * u + m.d * v + m.f);
+  }
+  const left = Math.max(0, Math.floor(Math.min(...xs)) - 2),
+    top = Math.max(0, Math.floor(Math.min(...ys)) - 2),
+    width = Math.min(ctx.canvas.width, Math.ceil(Math.max(...xs)) + 2) - left,
+    height = Math.min(ctx.canvas.height, Math.ceil(Math.max(...ys)) + 2) - top;
+  if (!(width > 0 && height > 0)) return;
+  layer ??= document.createElement("canvas");
+  if (layer.width < width || layer.height < height) {
+    layer.width = Math.max(layer.width, width);
+    layer.height = Math.max(layer.height, height);
+  }
+  const g = layer.getContext("2d");
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = 1;
+  g.clearRect(0, 0, width, height);
+  g.setTransform(m.a, m.b, m.c, m.d, m.e - left, m.f - top);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(...near, ...dest);
+  g.globalAlpha = mix;
+  g.imageSmoothingQuality = "medium";
+  g.drawImage(...far, ...dest);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(layer, 0, 0, width, height, left, top, width, height);
+  ctx.restore();
+}
 function cover(ctx, img, x, y, w, h) {
   const scale = Math.max(w / img.width, h / img.height);
   ctx.drawImage(
@@ -89,6 +193,8 @@ export function render(
   });
   cards.sort((a, b) => a.z - b.z);
   hitboxes.length = 0;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   for (const c of cards) {
     if (c.opacity < 0.001 || c.scale < 0.001 || c.clipW <= 0 || c.clipH <= 0)
       continue;
@@ -106,6 +212,10 @@ export function render(
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
+    // Vertical shear (isometric faces): local (u, v) draws at (u, v + shear * u).
+    // A full card matrix (isometric planes) takes precedence over plain shear.
+    const local = c.matrix || (c.shear ? [1, c.shear, 0, 1] : null);
+    if (local) ctx.transform(local[0], local[1], local[2], local[3], 0, 0);
     ctx.globalAlpha = c.opacity;
     ctx.beginPath();
     ctx.roundRect(
@@ -148,7 +258,11 @@ export function render(
       cw = c.clipW * w,
       ch = c.clipH * h;
     ctx.beginPath();
-    if (c.diagonal) {
+    if (c.clipPoly) {
+      // Arbitrary convex clip, points in card-local fractions (0..1).
+      c.clipPoly.forEach(([px, py], k) => (k ? ctx.lineTo : ctx.moveTo).call(ctx, px * w - w / 2, py * h - h / 2));
+      ctx.closePath();
+    } else if (c.diagonal) {
       ctx.moveTo(-w / 2, -h / 2);
       ctx.lineTo(-w / 2 + cw - c.diagonal * w, -h / 2);
       ctx.lineTo(-w / 2 + cw, h / 2);
@@ -156,19 +270,16 @@ export function render(
       ctx.closePath();
     } else ctx.rect(left, top, cw, ch);
     ctx.clip();
+    if (c.fill) {
+      // A plain colour layer (e.g. a wipe's glowing edge), not an image card.
+      ctx.fillStyle = c.fill;
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.restore();
+      continue;
+    }
     const dimensions = imageSize(img),
       crop = centeredCrop(dimensions.width, dimensions.height, w / h);
-    ctx.drawImage(
-      img,
-      crop.x,
-      crop.y,
-      crop.width,
-      crop.height,
-      -w / 2,
-      -h / 2,
-      w,
-      h,
-    );
+    drawCard(ctx, img, crop, w, h);
     if (c.shade < 1) {
       ctx.fillStyle = `rgba(0,0,0,${1 - c.shade})`;
       ctx.fillRect(-w / 2, -h / 2, w, h);
@@ -193,6 +304,7 @@ export function render(
       clipW: c.clipW,
       clipH: c.clipH,
       diagonal: c.diagonal,
+      local: c.matrix || (c.shear ? [1, c.shear, 0, 1] : null),
       radius: Math.min(0.5, s.radius / 100),
       opacity: c.opacity,
     });

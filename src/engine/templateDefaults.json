@@ -563,7 +563,7 @@
       "offsetY": 0
     }
   },
-  "Spiral Stream": {
+  "Cards Spiral": {
     "count": 12,
     "duration": 28,
     "slotRange": {
@@ -1600,7 +1600,7 @@
       "cardAspect": "frame"
     }
   },
-  "Depth Stack Scroll": {
+  "Depth Scroll": {
     "count": 12,
     "duration": 14,
     "slotRange": {

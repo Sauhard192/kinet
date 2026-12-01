@@ -15,6 +15,10 @@ export default function Stage({
   const [renderError, setRenderError] = useState("");
   const [ready, setReady] = useState(false);
   const [bounds, setBounds] = useState({ width: 500, height: 500 });
+  // The preview canvas's size in real screen pixels, so it is drawn 1:1 and
+  // the browser never has to shrink it (which made thin lines flicker and
+  // edges look jagged). Exports render separately at full size.
+  const [pixels, setPixels] = useState(null);
   const wrap = useRef(null),
     hits = useRef([]),
     drag = useRef(null),
@@ -82,7 +86,11 @@ export default function Stage({
             {
               selected: latest.current.selected,
               hitboxes: hits.current,
-              selectionStyle,
+              // The outline width is in CSS pixels; the canvas is in screen pixels.
+              selectionStyle: {
+                ...selectionStyle,
+                width: selectionStyle.width * (c.width / Math.max(1, c.clientWidth)),
+              },
             },
           );
         } catch (error) {
@@ -104,15 +112,50 @@ export default function Stage({
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       const r = entries[0].contentRect;
-      setBounds({ width: r.width, height: r.height });
+      const titleSpace = parseFloat(getComputedStyle(wrap.current).getPropertyValue("--space-8"));
+      setBounds({ width: r.width, height: Math.max(0, r.height - titleSpace) });
     });
     observer.observe(wrap.current);
     return () => observer.disconnect();
   }, []);
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const measure = (entry) => {
+      const dpr = window.devicePixelRatio || 1;
+      const exact = entry?.devicePixelContentBoxSize?.[0];
+      const box = entry?.contentRect || canvas.getBoundingClientRect();
+      // Prefer the browser's exact pixel size; fall back to CSS size × density
+      // when it is missing or disagrees (some browsers report CSS pixels).
+      const near = (a, b) => a && Math.abs(a - b) <= 2;
+      const width = Math.round(near(exact?.inlineSize, box.width * dpr) ? exact.inlineSize : box.width * dpr),
+        height = Math.round(near(exact?.blockSize, box.height * dpr) ? exact.blockSize : box.height * dpr);
+      if (width > 0 && height > 0)
+        setPixels((p) => (p && p.width === width && p.height === height ? p : { width, height }));
+    };
+    const observer = new ResizeObserver((entries) => measure(entries[0]));
+    try {
+      observer.observe(canvas, { box: "device-pixel-content-box" });
+    } catch {
+      observer.observe(canvas);
+    }
+    // Moving to a screen with a different pixel density, or zooming the page.
+    const onResize = () => measure();
+    window.addEventListener("resize", onResize);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", onResize);
+    };
+  }, []);
   const ratio = ratios[project.ratio];
   const stageWidth = Math.min(bounds.width, bounds.height * ratio);
+  // Until the canvas is measured, fall back to the old fixed 1920px size.
+  const canvasWidth = pixels?.width || Math.round(1920 * (ratio >= 1 ? 1 : ratio)),
+    canvasHeight = pixels?.height || Math.round(1920 * (ratio >= 1 ? 1 / ratio : 1));
   return (
     <div className="stage-area" ref={wrap}>
+      <div className="preview-frame" style={{ width: stageWidth }}>
+        <h2 className="preview-template-title text-section-title">{project.template}</h2>
       <div
         className="canvas-wrap"
         style={{ width: stageWidth, height: stageWidth / ratio }}
@@ -120,8 +163,8 @@ export default function Stage({
         <canvas
           ref={canvasRef}
           data-renderer={usesThree(project) ? "threejs" : "canvas2d"}
-          width={Math.round(1920 * (ratio >= 1 ? 1 : ratio))}
-          height={Math.round(1920 * (ratio >= 1 ? 1 / ratio : 1))}
+          width={canvasWidth}
+          height={canvasHeight}
           aria-label={`${project.template} preview. Drag to move the composition; double-click a card to replace its image.`}
           tabIndex={0}
           onDoubleClick={() => onMedia(selected >= 0 ? selected : 0)}
@@ -184,6 +227,7 @@ export default function Stage({
             }
           }}
         />
+      </div>
       </div>
       {!ready && (
         <div className="renderer-notice" role="status">

@@ -27,8 +27,16 @@ export function pick(width, height, project, time, x, y, hits) {
         dy = y - h.cy,
         c = Math.cos(h.angle),
         s = Math.sin(h.angle);
-      const u = (dx * c + dy * s) / h.w + 0.5,
-        v = (-dx * s + dy * c) / h.h + 0.5;
+      let lx = dx * c + dy * s,
+        ly = -dx * s + dy * c;
+      if (h.local) {
+        // Undo the card's own affine (shear or isometric plane).
+        const [a, b, m, n] = h.local,
+          det = a * n - m * b || 1e-9;
+        [lx, ly] = [(n * lx - m * ly) / det, (-b * lx + a * ly) / det];
+      }
+      const u = lx / h.w + 0.5,
+        v = ly / h.h + 0.5;
       if (u < 0 || u > 1 || v < 0 || v > 1 || h.opacity < 0.05) return false;
       if (h.diagonal) {
         if (u > h.clipW - h.diagonal * (1 - v)) return false;

@@ -42,6 +42,7 @@ export function exportSummary(project, options) {
       Math.min(120000000, width * height * settings.fps * 0.12),
     ),
   );
+  const nativeBitrate = Math.min(120000000, bitrate * 2);
   const emptySlots = Array.from(
     { length: project.count },
     (_, i) => !project.media?.[i]?.src,
@@ -52,7 +53,9 @@ export function exportSummary(project, options) {
     height,
     duration,
     bitrate,
-    estimatedBytes: Math.round(((bitrate * duration) / 8) * 1.03),
+    nativeBitrate,
+    // Estimate the preferred native path; variable bitrate and CRF fallback sizes vary.
+    estimatedBytes: Math.round(((nativeBitrate * duration) / 8) * 1.03),
     emptySlots,
   };
 }

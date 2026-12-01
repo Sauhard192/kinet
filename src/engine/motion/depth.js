@@ -1,10 +1,5 @@
-import { TAU, mod, clamp, hash, edge, stepped } from "./math.js";
-import {
-  footprint,
-  gridCapacity,
-  ringRadius,
-  gridPage,
-} from "./sizing.js";
+import { TAU, mod, clamp, edge, stepped } from "./math.js";
+import { gridCapacity, ringRadius } from "./sizing.js";
 
 export function ringOrbit(e) {
   const r = e.s.ringSize / 20;
@@ -308,133 +303,79 @@ export function orbitGlobe(e) {
   }
 }
 export function spiral(e) {
-  const count = 24,
-    turns = 3.75,
-    w = e.width(3.3),
-    f = footprint(e, w);
-  const r = ringRadius(e, Math.ceil(count / turns), w, e.s.ringSize / 22, {
-    tangent: true,
-  });
-  const height = Math.max(28, count * f.dy);
+  const count = Math.max(4, Math.min(80, Math.round(e.s.spiralCardCount ?? 24)));
+  const turns = Math.max(1, Math.min(8, e.s.spiralTurns ?? 3.75));
+  const radius = 2.8 * Math.max(0.375, Math.min(3, (e.s.spiralRadius ?? 150) / 100));
+  const requestedWidth = e.width(3.3);
+  const height = 28; // Independent of turns, count, radius, and card size.
+  const fade = Math.max(0, Math.min(1, e.s.fade / 100));
+  const contrast = Math.max(0, Math.min(1, (e.s.cardDepthScale ?? 0) / 100));
+  // Reserve clearance on the unrolled cylindrical surface, including neighboring
+  // turns. Use the largest depth scale and tallest image so the limit stays
+  // constant throughout playback rather than making cards resize as they move.
+  const maxScale = 1 + 0.25 * contrast;
+  let safeWidth = Math.PI * radius / maxScale;
+  for (let offset = 1; offset < count; offset++) {
+    const separation = offset / count;
+    const angle = mod(separation * turns * TAU + Math.PI, TAU) - Math.PI;
+    const across = Math.abs(angle) * radius;
+    const vertical = separation * height;
+    // Two surface rectangles are separate if either their horizontal or vertical
+    // extents have clearance. Ten percent leaves room for curved-mesh rounding.
+    safeWidth = Math.min(safeWidth, Math.max(across, vertical * e.ratio) / (1.1 * maxScale));
+  }
+  const width = Math.min(requestedWidth, safeWidth);
+  e.rotation[2] = -(e.s.tilt ?? 0) * Math.PI / 180;
   for (let i = 0; i < count; i++) {
-    const p = mod(i / count + e.phase),
-      a = p * TAU * turns;
+    const p = mod(i / count + e.phase);
+    const angle = p * TAU * turns;
+    const depth = (1 - Math.cos(angle)) / 2;
+    const scale = 1 + contrast * (0.25 - 0.75 * depth);
     e.add(i, {
-      x: Math.sin(a) * r,
+      x: Math.sin(angle) * radius,
       y: (0.5 - p) * height,
-      z: Math.cos(a) * r - 1,
-      ry: a,
-      width: w,
-      bend: 0.6,
-      opacity: edge(p, 0.045),
+      // Keep the front plane fixed so changing radius cannot cross the camera.
+      z: -2 * radius * depth,
+      width,
+      // Tangent-facing panels curve around the same cylinder as their centers.
+      // Include depth scaling so their visible curvature keeps the spiral radius.
+      ry: angle,
+      bend: width * scale / radius,
+      scale,
+      shade: 1 - 0.65 * fade * depth,
+      opacity: edge(p, 0.045) * (1 - 0.8 * fade * depth),
     });
   }
 }
 export function depthScroll(e) {
-  const w = e.width(2.5),
-    f = footprint(e, w),
-    count = Math.min(72, Math.max(8, Math.floor(90 / f.diameter)));
+  const w = e.width(2.5);
+  // Card size changes only panel dimensions, never density or travel spacing.
+  const count = e.ref.cardCount ?? 24;
   const cursor = e.phase * e.n;
+  const pairs = Math.max(1, Math.floor(e.n / 2));
+  // Let the shared renderer zoom the whole composition without compensating
+  // by moving its cards back toward the center.
+  const extentX = e.fw * 0.75;
+  const extentY = e.fh * 0.75;
   for (let i = 0; i < count; i++) {
     const logical = i - Math.floor(cursor),
       identity = mod(logical, e.n),
-      p = (i + mod(cursor)) / count,
-      a = hash(identity + 3) * TAU,
-      r = (1.3 + hash(identity + 8) * 9) * Math.max(1, w / 2.5);
+      p = (i + mod(cursor)) / count;
+    // Opposite pairs balance every image cycle without random vertical bias.
+    // Alternating sides also keeps consecutive foreground cards distributed.
+    const pair = Math.floor(identity / 2);
+    const angle = (pair * 0.61803398875 + 0.125) * TAU;
+    const sign = identity % 2 ? -1 : 1;
+    const oddCenter = e.n % 2 && identity === e.n - 1;
+    const radial = oddCenter ? 0 : Math.sqrt((pair + 1) / pairs);
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const square = Math.max(Math.abs(cos), Math.abs(sin));
     e.add(logical, {
-      x: Math.cos(a) * r,
-      y: Math.sin(a) * r,
+      x: sign * cos / square * radial * extentX,
+      y: sign * sin / square * radial * extentY,
       z: -58 + p * 64,
       width: w,
       opacity: edge(p, 0.08),
     });
   }
-}
-export function ribbon(e, vertical = false) {
-  const w = e.width(vertical ? 3.4 : 3.2),
-    f = footprint(e, w),
-    pitch = (vertical ? f.dy : f.dx) * 1.15;
-  const amount = Math.max(e.n, Math.ceil((vertical ? e.fh : e.fw) / pitch) + 4),
-    cursor = e.phase * e.n;
-  for (let j = 0; j < amount; j++) {
-    const v = (j - (amount - 1) / 2 - mod(cursor)) * pitch,
-      angle = clamp(v / 24, -0.9, 0.9);
-    e.add(j + Math.floor(cursor), {
-      x: vertical ? 0 : v,
-      y: vertical ? -v : 0,
-      z: -v * v * 0.025,
-      rx: vertical ? angle : 0,
-      ry: vertical ? 0 : -angle,
-      width: w,
-    });
-  }
-}
-export function isoCascade(e, focus = false) {
-  const progress = focus ? stepped(e.phase, e.n, 0.48) : e.phase,
-    w = e.width(4.2),
-    f = footprint(e, w, focus ? 1.32 : 1);
-  const pitch = f.diameter;
-  for (let i = 0; i < e.n; i++) {
-    const d = mod(i / e.n + progress) * e.n - e.n / 2;
-    e.add(i, {
-      x: d * pitch,
-      y: d * pitch * 0.4,
-      z: -Math.abs(d) * 0.4,
-      ry: -0.65,
-      rx: 0.08,
-      rz: -0.13,
-      width: w,
-      scale: focus ? 1 + 0.32 * Math.exp(-d * d) : 1,
-      opacity: edge((d + e.n / 2) / e.n, 0.06),
-    });
-  }
-}
-export function isoOrbit(e) {
-  const w = e.width(1.65),
-    g = gridCapacity(e, w, { area: 0.7 }),
-    count = Math.min(g.count, e.n);
-  const cols = Math.min(g.cols, Math.ceil(Math.sqrt(count))),
-    rows = Math.ceil(count / cols);
-  e.rotation = [0.95, 0.15, Math.sin(e.t) * 0.26 - 0.3];
-  const page = gridPage(e, count),
-    offset = page.offset;
-  for (let i = 0; i < count; i++)
-    e.add(i + offset, {
-      x: ((i % cols) - (cols - 1) / 2) * g.dx,
-      y: (Math.floor(i / cols) - (rows - 1) / 2) * g.dy,
-      z: 0.12 * Math.sin(e.t + i * 0.65),
-      opacity: count < e.n ? edge(page.phase, 0.08) : 1,
-      width: w,
-    });
-}
-export function flipGrid(e) {
-  const w = e.width(Math.min(4.25, 4.25 * e.ratio)),
-    g = gridCapacity(e, w);
-  for (let cell = 0; cell < g.count; cell++) {
-    const q = e.phase * e.n + cell * 0.18,
-      cycle = Math.floor(q),
-      f = mod(q),
-      turn = stepped(f, 1, 0.45) * TAU;
-    e.add(cell + cycle + (turn > Math.PI / 2 ? 1 : 0), {
-      x: ((cell % g.cols) - (g.cols - 1) / 2) * g.dx,
-      y: ((g.rows - 1) / 2 - Math.floor(cell / g.cols)) * g.dy,
-      width: w,
-      ry: turn,
-    });
-  }
-}
-export function tickerTilt(e) {
-  const w = e.width(2.9),
-    g = gridCapacity(e, w, { overscan: 3, area: 1.3 }),
-    cursor = e.phase * e.n;
-  e.rotation = [(e.s.tilt * Math.PI) / 180, 0, 0];
-  for (let row = 0; row < g.rows; row++)
-    for (let col = 0; col < g.cols; col++) {
-      const progress = cursor * (row % 2 ? 1 : -1);
-      e.add(row * 7 + col + Math.floor(progress), {
-        x: (col - (g.cols - 1) / 2 - mod(progress)) * g.dx,
-        y: (row - (g.rows - 1) / 2) * g.dy,
-        width: w,
-      });
-    }
 }

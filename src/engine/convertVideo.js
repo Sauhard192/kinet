@@ -1,6 +1,5 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
-import coreURL from "@ffmpeg/core?url";
-import wasmURL from "@ffmpeg/core/wasm?url";
+import { loadEncoder } from "./loadEncoder.js";
 
 // Same-origin, lazily loaded conversion. No uploaded media leaves the device.
 export async function convertToMP4(blob, summary, onProgress, signal) {
@@ -10,7 +9,7 @@ export async function convertToMP4(blob, summary, onProgress, signal) {
   try {
     signal?.throwIfAborted();
     onProgress({ stage: "Preparing MP4 conversion", value: 0.75 });
-    await ffmpeg.load({ coreURL, wasmURL });
+    await loadEncoder(ffmpeg, signal);
     signal?.throwIfAborted();
     await ffmpeg.writeFile(
       "input.webm",

@@ -1,0 +1,1 @@
+Worker files copied unchanged from @ffmpeg/ffmpeg 0.12.15 (dist/esm). Served as static assets to avoid development-server transformations of the worker. Refresh these files together when upgrading @ffmpeg/ffmpeg. The core and WASM remain bundled from @ffmpeg/core.

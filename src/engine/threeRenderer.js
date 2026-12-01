@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { cardTexture, render as render2d, renderOverlay } from "./renderer.js";
 import { layout3d } from "./layout3d.js";
 
+const transitionOffset = new THREE.Vector3();
+const inverseComposition = new THREE.Quaternion();
+
 // One shared WebGL context serves the stage, exports and every visible thumbnail.
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -158,6 +161,7 @@ function configure(width, height, project, time, options = {}) {
   );
   group.scale.setScalar(s.zoom / 100);
   group.rotation.set(...layout.rotation, "ZXY");
+  inverseComposition.copy(group.quaternion).invert();
   cylinderBlocker.visible = layout.occluder?.type === "cylinder";
   if (cylinderBlocker.visible) {
     const { radius, length, z } = layout.occluder;
@@ -172,6 +176,10 @@ function configure(width, height, project, time, options = {}) {
     mesh.material.depthWrite = c.opacity >= 0.999;
     mesh.userData.slot = c.i;
     mesh.position.set(c.x, c.y, c.z);
+    if (c.transitionX || c.transitionY) {
+      transitionOffset.set(c.transitionX || 0, c.transitionY || 0, 0).applyQuaternion(inverseComposition);
+      mesh.position.add(transitionOffset);
+    }
     mesh.rotation.set(c.rx, c.ry, c.rz, "YXZ");
     const image = cardTexture(project, c.i, options.mono),
       effectiveRatio =

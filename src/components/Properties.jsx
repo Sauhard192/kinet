@@ -1,11 +1,13 @@
+import TransitionControls from "./TransitionControls.jsx";
 import { PanelHeading, AccordionHeading, SelectableCard, SegmentedControl } from "./UI.jsx";
 import Button from "./Button.jsx";
 import MediaSlotPreview from "./MediaSlotPreview.jsx";
 import MediaCount from "./MediaCount.jsx";
 import ColorField from "./ColorField.jsx";
-import { getTemplateControls } from "../engine/controls.js";
+import { getTemplateControls, templatePanels, panelWithoutRatio } from "../engine/controls.js";
 import PropertyControl from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
+const isoTemplates = new Set(["Iso Cascade", "Iso Focus", "Iso Orbit"]);
 import { usesThree } from "../engine/layout3d.js";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -179,6 +181,7 @@ export default function Properties({
   const ring = ["ring", "vertical"].includes(kind);
   const grid = ["wall", "grid", "flip", "pop"].includes(kind);
   const controls = getTemplateControls(project.template);
+  const panel = templatePanels[project.template];
   const slider = (key, label) => (
     <PropertyControl
       key={`${project.template}-${key}`}
@@ -415,7 +418,10 @@ export default function Properties({
           }
         />
       </Section>
-      <Section title={project.template.toUpperCase()}>
+      <Section title="Card Intro/Outro" collapsible initialOpen={false}>
+        <TransitionControls project={project} change={change} />
+      </Section>
+      <Section title="Background">
         <SegmentedControl
           compact
           values={["Colour", "Gradient", "Image"]}
@@ -444,21 +450,65 @@ export default function Properties({
         {slider("y")}
       </Section>
       <section className="property-section controls-section">
+        {panel ? <>
+          {slider("zoom")}
+          {slider("radius")}
+          {panel.filter((entry) => {
+            const rule = entry.when || entry[2];
+            return !rule || rule.values.includes(Math.round(project.settings[rule.key] ?? controls[rule.key].default));
+          }).map((entry) => entry.choice ? <div key={entry.choice}>
+            <div className="control-label text-label">{entry.label}</div>
+            <SegmentedControl scrollable label={entry.label} items={entry.options.map(([value, label]) => ({ value, label }))} value={Math.round(project.settings[entry.choice] ?? controls[entry.choice].default)} onChange={(v) => change((p) => ({...p, settings: {...p.settings, [entry.choice]: v}}))} />
+          </div> : slider(entry[0], entry[1] || undefined))}
+        </> : <>
         {slider("zoom")}
-        {!usesThree(project) && slider("padding")}
+        {!usesThree(project) && !isoTemplates.has(project.template) && slider("padding")}
         {slider("radius")}
         {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) ? slider("tiltZ", "Tilt") : project.template === "Ring Orbit" ? <>{slider("tiltX")}{slider("tiltZ")}</> : (ring || grid) && slider("tilt", ring ? "Ring tilt" : "Tilt")}
-        {ring && !["Ring Orbit", "Cover Flow Vertical"].includes(project.template) && slider("opening")}
+        {ring && !["Ring Orbit", "Cover Flow Vertical", "Cover Ring", "Cover Ring Vertical"].includes(project.template) && slider("opening")}
         {ring && project.template !== "Cover Flow Vertical" && slider("ringSize")}
         {["Sphere Wall", "Sphere Cascade", "Curved Parallax"].includes(project.template) && slider("curvature")}
         {project.template === "Globe Gallery" && <>{slider("rowTilt")}{slider("globeSize")}</>}
         {project.template === "Cylinder Roll" && slider("cylinderSize")}
         {project.template === "Curved Parallax" && <>{slider("scatter")}{slider("sizeVar")}{slider("parallax")}{slider("fade", "Back fade")}</>}
-        {slider("cardSize")}
+        {project.template !== "Iso Orbit" && slider("cardSize")}
+        {isoTemplates.has(project.template) && project.template !== "Iso Orbit" && <>
+          {slider("isoTilt")}
+          {slider("isoSpacing")}
+        </>}
+        {project.template === "Iso Focus" && <>
+          {slider("focusGap")}
+          {slider("centerScale")}
+        </>}
+        {project.template === "Iso Orbit" && <>
+          {slider("isoSpacing")}
+          {slider("isoTilt")}
+        </>}
+        {(project.template === "Iso Cascade" || project.template === "Iso Orbit") && <>
+          <div className="control-label text-label">Motion</div>
+          <SegmentedControl compact label="Motion" items={project.template === "Iso Orbit" ? [{value: 0, label: "Swing"}, {value: 1, label: "Full spin"}] : [{value: 0, label: "Continuous"}, {value: 1, label: "Stepped"}]} value={project.settings.isoMotion ?? 0} onChange={(isoMotion) => change((p) => ({...p, settings: {...p.settings, isoMotion}}))} />
+        </>}
+        {project.template === "Iso Orbit" && <>
+          {(project.settings.isoMotion ?? 0) === 0 && slider("swingAngle")}
+          {slider("float")}
+        </>}
+        {project.template !== "Iso Orbit" && isoTemplates.has(project.template) && <>
+          <div className="control-label text-label">Direction</div>
+          <SegmentedControl scrollable label="Direction" items={project.template === "Iso Focus" ? [{value: 1, label: "Down-left"}, {value: 0, label: "Up-right"}] : [{value: 0, label: "Up-right"}, {value: 1, label: "Down-left"}, {value: 2, label: "Down-right"}, {value: 3, label: "Up-left"}]} value={project.settings.isoDirection ?? (project.template === "Iso Focus" ? 1 : 0)} onChange={(isoDirection) => change((p) => ({...p, settings: {...p.settings, isoDirection}}))} />
+        </>}
         {project.template === "Carousel Flow" && slider("sizeContrast")}
-        {project.template !== "Globe Gallery" && gapTemplates.has(project.template) && slider("gap")}
-        {!gridTemplates.has(project.template) && !["Curved Parallax", "Cover Flow Vertical"].includes(project.template) && slider("fade")}
-        {!carouselFlowTemplates.has(project.template) && !["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && slider("perspective")}
+        {project.template === "Cards Spiral" && <>
+          {slider("spiralTurns")}
+          {slider("spiralCardCount")}
+          {slider("spiralRadius")}
+          {slider("fade", "Back fade")}
+          {slider("perspective")}
+          {slider("tilt", "Tilt")}
+          {slider("cardDepthScale")}
+        </>}
+        {!["Globe Gallery", "Cards Spiral"].includes(project.template) && gapTemplates.has(project.template) && slider("gap")}
+        {!gridTemplates.has(project.template) && !["Curved Parallax", "Cover Flow Vertical", "Cards Spiral"].includes(project.template) && !isoTemplates.has(project.template) && slider("fade")}
+        {!carouselFlowTemplates.has(project.template) && !["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax", "Cards Spiral"].includes(project.template) && !isoTemplates.has(project.template) && slider("perspective")}
 
         {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) && <>
           <div className="control-label text-label">Direction</div>
@@ -466,6 +516,8 @@ export default function Properties({
         </>}
         
         
+        </>}
+        {!(panel && panelWithoutRatio.has(project.template)) && <>
         <div className="control-label text-label">Card ratio</div>
         <SegmentedControl
           scrollable
@@ -474,6 +526,7 @@ export default function Properties({
           value={project.cardRatio}
           onChange={(v) => change((p) => ({ ...p, cardRatio: v }))}
         />
+        </>}
       </section>
       <Section title="SHADOW">
         <label className="switch-label">

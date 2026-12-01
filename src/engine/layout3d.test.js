@@ -2,18 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { initialProject, templates } from "./model.js";
 import { layout3d, usesThree } from "./layout3d.js";
-test("all perspective, globe, isometric, carousel and flip templates select Three.js", () => {
+test("perspective, globe, carousel and flip templates select Three.js; isometric, orbit, carousel, grid and spotlight ones are 2D", () => {
   for (const name of [
     "Ring Orbit",
     "Sphere Wall",
-    "Iso Orbit",
-    "Cover Flow",
-    "Flip Grid",
-    "Deck Peel",
-    "Wheel Spin",
-    "Film Strip",
-    "Card Totem",
-    "Ticker Tilt",
   ])
     assert.ok(usesThree({ ...initialProject(), template: name }), name);
   for (const name of [
@@ -21,6 +13,27 @@ test("all perspective, globe, isometric, carousel and flip templates select Thre
     "Pop Grid",
     "Column Drift",
     "Diagonal Wipe",
+    "Iso Cascade",
+    "Iso Focus",
+    "Iso Orbit",
+    "Orbit Showcase",
+    "Orbit Bloom",
+    "Photo Orbit",
+    "Focus Orbit",
+    "Vortex Spin",
+    "Wheel Spin",
+    "Wheel Spin Bottom",
+    "Card Totem",
+    "Film Strip",
+    "Wheel Carousel",
+    "Cover Flow",
+    "Cover Flow Vertical",
+    "Carousel Flow",
+    "Focus Slider",
+    "Flip Grid",
+    "Ticker Tilt",
+    "Center Stage",
+    "Deck Peel",
   ])
     assert.equal(
       usesThree({ ...initialProject(), template: name }),
