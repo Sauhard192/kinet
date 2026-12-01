@@ -9,7 +9,6 @@ export default function Stage({
   canvasRef,
   selected,
   onSelect,
-  onMove,
   onMedia,
 }) {
   const [renderError, setRenderError] = useState("");
@@ -21,7 +20,6 @@ export default function Stage({
   const [pixels, setPixels] = useState(null);
   const wrap = useRef(null),
     hits = useRef([]),
-    drag = useRef(null),
     latest = useRef({ selected });
   latest.current = { selected };
   useEffect(() => {
@@ -165,7 +163,7 @@ export default function Stage({
           data-renderer={usesThree(project) ? "threejs" : "canvas2d"}
           width={canvasWidth}
           height={canvasHeight}
-          aria-label={`${project.template} preview. Drag to move the composition; double-click a card to replace its image.`}
+          aria-label={`${project.template} preview. Click a card to select it; double-click a card to replace its image.`}
           tabIndex={0}
           onDoubleClick={() => onMedia(selected >= 0 ? selected : 0)}
           onPointerDown={(e) => {
@@ -185,46 +183,6 @@ export default function Stage({
                 hits.current,
               ),
             );
-            drag.current = {
-              clientX: e.clientX,
-              clientY: e.clientY,
-              x: project.settings.x,
-              y: project.settings.y,
-              width: rect.width,
-              height: rect.height,
-            };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (!drag.current) return;
-            const d = drag.current;
-            onMove(
-              d.x + ((e.clientX - d.clientX) / d.width) * 100,
-              d.y + ((e.clientY - d.clientY) / d.height) * 100,
-              false,
-            );
-          }}
-          onPointerUp={() => {
-            if (drag.current) {
-              onMove(null, null, true);
-              drag.current = null;
-            }
-          }}
-          onPointerCancel={() => {
-            drag.current = null;
-            onMove(null, null, true);
-          }}
-          onKeyDown={(e) => {
-            if (e.key.startsWith("Arrow")) {
-              e.preventDefault();
-              onMove(
-                project.settings.x +
-                  (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0),
-                project.settings.y +
-                  (e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0),
-                true,
-              );
-            }
           }}
         />
       </div>

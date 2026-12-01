@@ -554,20 +554,6 @@ export default function App() {
           selected={selected}
           onSelect={setSelected}
           onMedia={chooseMedia}
-          onMove={(x, y, commit) =>
-            change(
-              (p) => ({
-                ...p,
-                settings: {
-                  ...p.settings,
-                  x: x === null ? p.settings.x : Math.max(-50, Math.min(50, x)),
-                  y: y === null ? p.settings.y : Math.max(-50, Math.min(50, y)),
-                },
-              }),
-              commit,
-            )
-          }
-
         />
         <Timeline
           project={project}
@@ -729,10 +715,6 @@ export default function App() {
             <p>
               <kbd>⌘ / Ctrl K</kbd>
               <span>Search templates · or press /</span>
-            </p>
-            <p>
-              <kbd>Drag</kbd>
-              <span>Move the composition on the canvas</span>
             </p>
             <p>
               <kbd>Double-click</kbd>

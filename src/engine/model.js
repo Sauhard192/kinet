@@ -228,9 +228,9 @@ export function resetTemplate(project) {
     ratio: project.ratio,
   });
 }
-// Settings shown in other panel sections (Position, Shadow, Background), which
-// the Properties section's reset leaves alone.
-const otherSectionSettings = new Set(["x", "y", "shadowBlur", "shadowSpread", "shadowOpacity", "shadowX", "shadowY", "gradientAngle"]);
+// Settings shown in other panel sections (Shadow, Background), which the
+// Properties section's reset leaves alone.
+const otherSectionSettings = new Set(["shadowBlur", "shadowSpread", "shadowOpacity", "shadowX", "shadowY", "gradientAngle"]);
 function propertyDefaults(project) {
   const source = templateDefaults(project.template);
   const settings = Object.fromEntries(
@@ -282,6 +282,9 @@ export function settingsAt(project) {
   }
   // Templates without a Zoom control ignore any saved zoom.
   if (panelWithoutZoom.has(project.template)) settings.zoom = 100;
+  // Compositions are always centred; offsets in older saves are ignored.
+  settings.x = 0;
+  settings.y = 0;
   return settings;
 }
 export function validateProject(p) {

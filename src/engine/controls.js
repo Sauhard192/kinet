@@ -360,7 +360,7 @@ export const panelWithoutRatio = new Set([
 ]);
 // Panel templates sized only by their own controls: no Zoom slider, and zoom
 // is pinned to 100% when rendering.
-export const panelWithoutZoom = new Set(["Wheel Carousel"]);
+export const panelWithoutZoom = new Set(["Wheel Carousel", "Wheel Spin Bottom"]);
 export const templatePanels = {
   "Orbit Showcase": [
     spinDirection, ringMotion, ["pulse", null, when("orbitMotion", [1])], ["ringSize", "Ring width"], ["ringHeight"],

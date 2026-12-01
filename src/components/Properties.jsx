@@ -491,10 +491,6 @@ export default function Properties({
           </>
         )}
       </Section>
-      <Section title="POSITION" collapsible initialOpen={false}>
-        {slider("x")}
-        {slider("y")}
-      </Section>
       <Section
         title="Properties"
         collapsible
@@ -529,6 +525,10 @@ export default function Properties({
         {slider("zoom")}
         {!usesThree(project) && !isoTemplates.has(project.template) && slider("padding")}
         {slider("radius")}
+        {project.template === "Ring Orbit" && <>
+          <div className="control-label text-label">Direction</div>
+          <SegmentedControl compact label="Direction" items={[{value: 0, label: "Left → right"}, {value: 1, label: "Right → left"}]} value={Math.round(project.settings.orbitDirection ?? 0)} onChange={(orbitDirection) => change((p) => ({...p, settings: {...p.settings, orbitDirection}}))} />
+        </>}
         {["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template) ? slider("tiltZ", "Tilt") : project.template === "Ring Orbit" ? <>{slider("tiltX")}{slider("tiltZ")}</> : (ring || grid) && slider("tilt", ring ? "Ring tilt" : "Tilt")}
         {ring && !["Ring Orbit", "Cover Flow Vertical", "Cover Ring", "Cover Ring Vertical"].includes(project.template) && slider("opening")}
         {ring && project.template !== "Cover Flow Vertical" && slider("ringSize")}

@@ -3,9 +3,12 @@ import { gridCapacity, ringRadius } from "./sizing.js";
 
 export function ringOrbit(e) {
   const r = e.s.ringSize / 20;
+  // orbitDirection 1 runs the ring the other way; 0 (and older saves) keep
+  // the original spin.
+  const spin = Math.round(e.s.orbitDirection ?? 0) === 1 ? -1 : 1;
   e.rotation = [e.s.tiltX * Math.PI / 180, 0, e.s.tiltZ * Math.PI / 180];
   for (let i = 0; i < e.n; i++) {
-    const a = TAU * (i / e.n + e.phase);
+    const a = TAU * (i / e.n + spin * e.phase);
     e.add(i, { x: Math.sin(a) * r, z: Math.cos(a) * r, ry: a, bend: 0.22 });
   }
 }

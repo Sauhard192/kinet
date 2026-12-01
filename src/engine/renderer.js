@@ -49,13 +49,19 @@ function cropFrom(img, level, crop) {
 }
 // Scratch layer for blending faded cards, reused by every card.
 let layer;
+// Layer for a faded bent card's slices (see render).
+let sliceLayer;
 // Draw the `crop` part of `img` into the (w × h) card at the origin. Between
 // two pre-shrunk sizes, blend the larger and smaller copy by how far the
 // on-screen size sits between them. Picking just one copy lets thin lines
 // flash sharp then soft as a card moves or scales; the blend keeps them steady.
-function drawCard(ctx, img, crop, w, h) {
+// `part` ([x, y, w, h] in card fractions) draws only that piece of the card.
+function drawCard(ctx, img, crop, w, h, part = null) {
+  const [fx, fy, fw, fh] = part || [0, 0, 1, 1],
+    piece = { x: crop.x + fx * crop.width, y: crop.y + fy * crop.height, width: fw * crop.width, height: fh * crop.height },
+    dest = [-w / 2 + fx * w, -h / 2 + fy * h, fw * w, fh * h];
   if (!(img instanceof HTMLImageElement)) {
-    ctx.drawImage(img, crop.x, crop.y, crop.width, crop.height, -w / 2, -h / 2, w, h);
+    ctx.drawImage(img, piece.x, piece.y, piece.width, piece.height, ...dest);
     return;
   }
   const m = ctx.getTransform(),
@@ -64,9 +70,8 @@ function drawCard(ctx, img, crop, w, h) {
     exact = Math.max(0, Math.log2(perPixel)),
     level = Math.floor(exact),
     mix = exact - level,
-    near = cropFrom(img, level, crop),
-    far = cropFrom(img, level + 1, crop),
-    dest = [-w / 2, -h / 2, w, h];
+    near = cropFrom(img, level, piece),
+    far = cropFrom(img, level + 1, piece);
   if (mix <= 0.01 || far[0] === near[0]) {
     ctx.drawImage(...near, ...dest);
     return;
@@ -87,7 +92,8 @@ function drawCard(ctx, img, crop, w, h) {
   // Faded card: blend at full opacity on a layer in screen space, then copy
   // it pixel for pixel, so the card's opacity applies once, not twice.
   const xs = [], ys = [];
-  for (const [u, v] of [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]) {
+  const [dx, dy, dw, dh] = dest;
+  for (const [u, v] of [[dx, dy], [dx + dw, dy], [dx + dw, dy + dh], [dx, dy + dh]]) {
     xs.push(m.a * u + m.c * v + m.e);
     ys.push(m.b * u + m.d * v + m.f);
   }
@@ -116,6 +122,107 @@ function drawCard(ctx, img, crop, w, h) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(layer, 0, 0, width, height, left, top, width, height);
   ctx.restore();
+}
+// Affine map taking triangle `s` onto triangle `d`, as canvas transform args.
+function triangleMap([s0, s1, s2], [d0, d1, d2]) {
+  const ux = s1[0] - s0[0], uy = s1[1] - s0[1],
+    vx = s2[0] - s0[0], vy = s2[1] - s0[1],
+    det = ux * vy - vx * uy || 1e-9;
+  const px = d1[0] - d0[0], py = d1[1] - d0[1],
+    qx = d2[0] - d0[0], qy = d2[1] - d0[1];
+  const a = (px * vy - qx * uy) / det,
+    b = (py * vy - qy * uy) / det,
+    c = (qx * ux - px * vx) / det,
+    d = (qy * ux - py * vx) / det;
+  return [a, b, c, d, d0[0] - a * s0[0] - c * s0[1], d0[1] - b * s0[0] - d * s0[1]];
+}
+const tracePath = (ctx, points) => {
+  ctx.beginPath();
+  points.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.closePath();
+};
+// One slice of a bent card, drawn onto its four true corners as two affine
+// triangles. Neighbouring slices share corners, so the image runs on unbroken
+// across them. Context: translated to the card centre and rotated, pixels.
+function drawSlice(ctx, c, img, w, h, k, shadow, selection) {
+  const { a0, a1, axis } = c.quad;
+  const across = axis === "x" ? h : w,
+    along = axis === "x" ? w : h;
+  const toCard = ([a, v]) => (axis === "x" ? [(a - 0.5) * along, v * across] : [v * across, (a - 0.5) * along]);
+  const src = [[a0, -0.5], [a0, 0.5], [a1, 0.5], [a1, -0.5]].map(toCard),
+    dst = c.quad.points.map(([x, y]) => [x * k, y * k]);
+  // Run each slice half a pixel into its neighbours so anti-aliased edges
+  // overlap instead of letting the background show through as a seam.
+  const reach = (p, q) => {
+    const dx = p[0] - q[0], dy = p[1] - q[1], l = Math.hypot(dx, dy) || 1;
+    return [p[0] + (dx / l) * 0.5, p[1] + (dy / l) * 0.5];
+  };
+  const grown = [reach(dst[0], dst[3]), reach(dst[1], dst[2]), reach(dst[2], dst[1]), reach(dst[3], dst[0])];
+  // The image piece the slice needs, with a margin so filtering at its ends
+  // samples real neighbouring pixels.
+  const pad = 0.25 * (a1 - a0),
+    lo = Math.max(0, a0 - pad),
+    hi = Math.min(1, a1 + pad),
+    part = axis === "x" ? [lo, 0, hi - lo, 1] : [0, lo, 1, hi - lo];
+  const dims = imageSize(img),
+    crop = centeredCrop(dims.width, dims.height, w / h);
+  ctx.globalAlpha = c.opacity;
+  if (shadow) {
+    ctx.save();
+    tracePath(ctx, dst);
+    ctx.shadowColor = shadow.rgba;
+    ctx.shadowBlur = shadow.blur;
+    ctx.shadowOffsetX = shadow.x;
+    ctx.shadowOffsetY = shadow.y;
+    ctx.fillStyle = "#333";
+    ctx.fill();
+    ctx.restore();
+  }
+  if (c.outline) {
+    tracePath(ctx, c.outline.map(([x, y]) => [x * k, y * k]));
+    ctx.clip();
+  }
+  tracePath(ctx, grown);
+  ctx.clip();
+  // Each triangle is clipped to its side of the shared diagonal, nudged half a
+  // pixel over it; both maps agree along the diagonal, so the overlap is clean.
+  for (const [tri, side] of [[[0, 1, 2], 1], [[0, 2, 3], 3]]) {
+    const p = dst[0], q = dst[2];
+    const ex = q[0] - p[0], ey = q[1] - p[1], el = Math.hypot(ex, ey) || 1;
+    const tx = ex / el, ty = ey / el;
+    let nx = -ty, ny = tx;
+    if ((dst[side][0] - p[0]) * nx + (dst[side][1] - p[1]) * ny < 0) (nx = -nx), (ny = -ny);
+    const far = 1e5;
+    ctx.save();
+    tracePath(ctx, [
+      [p[0] - tx * far - nx * 0.5, p[1] - ty * far - ny * 0.5],
+      [q[0] + tx * far - nx * 0.5, q[1] + ty * far - ny * 0.5],
+      [q[0] + tx * far + nx * far, q[1] + ty * far + ny * far],
+      [p[0] - tx * far + nx * far, p[1] - ty * far + ny * far],
+    ]);
+    ctx.clip();
+    ctx.transform(...triangleMap(tri.map((n) => src[n]), tri.map((n) => dst[n])));
+    drawCard(ctx, img, crop, w, h, part);
+    if (c.shade < 1) {
+      ctx.fillStyle = `rgba(0,0,0,${1 - c.shade})`;
+      const [fx, fy, fw, fh] = part;
+      ctx.fillRect(-w / 2 + fx * w, -h / 2 + fy * h, fw * w, fh * h);
+    }
+    ctx.restore();
+  }
+  if (selection) {
+    // The card's long sides, plus its ends on the first and last slice.
+    ctx.beginPath();
+    ctx.moveTo(...dst[1]);
+    ctx.lineTo(...dst[2]);
+    ctx.moveTo(...dst[3]);
+    ctx.lineTo(...dst[0]);
+    if (a0 <= 0) (ctx.moveTo(...dst[0]), ctx.lineTo(...dst[1]));
+    if (a1 >= 1) (ctx.moveTo(...dst[2]), ctx.lineTo(...dst[3]));
+    if (selection.color) ctx.strokeStyle = selection.color;
+    if (selection.width) ctx.lineWidth = selection.width;
+    ctx.stroke();
+  }
 }
 function cover(ctx, img, x, y, w, h) {
   const scale = Math.max(w / img.width, h / img.height);
@@ -195,7 +302,21 @@ export function render(
   hitboxes.length = 0;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
+  // A faded bent card: its slices go on a layer at full opacity, then the
+  // layer goes down once at the card's opacity. Drawn faded one by one, the
+  // slices' overlapping edges would show as light hairlines.
+  let fading = null;
+  const settle = () => {
+    if (!fading) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = fading.opacity;
+    ctx.drawImage(sliceLayer, 0, 0);
+    ctx.restore();
+    fading = null;
+  };
   for (const c of cards) {
+    if (fading && c.group !== fading.group) settle();
     if (c.opacity < 0.001 || c.scale < 0.001 || c.clipW <= 0 || c.clipH <= 0)
       continue;
     const img = cardTexture(project, c.i, mono);
@@ -212,6 +333,32 @@ export function render(
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
+    if (c.quad) {
+      const selection = selected === c.i && (selectionStyle || {});
+      if (c.group && c.opacity < 0.999) {
+        if (!fading) {
+          sliceLayer ??= document.createElement("canvas");
+          if (sliceLayer.width !== ctx.canvas.width || sliceLayer.height !== ctx.canvas.height) {
+            sliceLayer.width = ctx.canvas.width;
+            sliceLayer.height = ctx.canvas.height;
+          }
+          const g = sliceLayer.getContext("2d");
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, sliceLayer.width, sliceLayer.height);
+          g.imageSmoothingEnabled = true;
+          g.imageSmoothingQuality = "high";
+          fading = { group: c.group, opacity: c.opacity, g };
+        }
+        const g = fading.g;
+        g.save();
+        g.setTransform(ctx.getTransform());
+        drawSlice(g, { ...c, opacity: 1 }, img, w, h, c.scale * unit, project.shadow && shadow, selection);
+        g.restore();
+      } else drawSlice(ctx, c, img, w, h, c.scale * unit, project.shadow && shadow, selection);
+      ctx.restore();
+      hitboxes.push(hitboxFor(c, x, y, w, h, angle));
+      continue;
+    }
     // Vertical shear (isometric faces): local (u, v) draws at (u, v + shear * u).
     // A full card matrix (isometric planes) takes precedence over plain shear.
     const local = c.matrix || (c.shear ? [1, c.shear, 0, 1] : null);
@@ -305,7 +452,13 @@ export function render(
       ctx.strokeRect(-w / 2, -h / 2, w, h);
     }
     ctx.restore();
-    hitboxes.push({
+    hitboxes.push(hitboxFor(c, x, y, w, h, angle));
+  }
+  settle();
+  renderOverlay(ctx, width, height, project);
+  return hitboxes;
+  function hitboxFor(c, x, y, w, h, angle) {
+    return {
       i: c.i,
       x: x - w / 2,
       y: y - h / 2,
@@ -322,10 +475,8 @@ export function render(
       local: c.matrix || (c.shear ? [1, c.shear, 0, 1] : null),
       radius: Math.min(0.5, s.radius / 100),
       opacity: c.opacity,
-    });
+    };
   }
-  renderOverlay(ctx, width, height, project);
-  return hitboxes;
 }
 
 export function renderOverlay(ctx, width, height, project) {

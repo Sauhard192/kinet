@@ -62,17 +62,24 @@ export function stage(e, padding) {
   // matrix: a canvas-space affine applied around the card centre (after rot).
   // outline: optional polygon in frame units that also clips the card (a bent
   // card's true edge, shared by its slices); stored relative to the card centre.
-  const draw = (i, r, { alpha = 1, rot = 0, matrix = null, shade = 1, clipX = 0, clipW = 1, clipY = 0, clipH = 1, clipPoly = null, fill = null, outline = null } = {}) => {
+  // quad: { a0, a1, axis, points } — a slice's four true corners in frame
+  // units, (a0,−½) (a0,½) (a1,½) (a1,−½); the renderer maps the image onto
+  // them instead of using matrix. Also stored relative to the card centre.
+  // group: shared by every slice of one card, so transitions and fades treat
+  // the slices as a single card.
+  const draw = (i, r, { alpha = 1, rot = 0, matrix = null, shade = 1, clipX = 0, clipW = 1, clipY = 0, clipH = 1, clipPoly = null, fill = null, outline = null, quad = null, group = null } = {}) => {
     if (alpha <= 0.001 || r.w <= 0 || r.h <= 0) return;
-    if (outline) {
-      const ox = r.x + r.w / 2,
-        oy = r.y + r.h / 2,
-        cos = Math.cos(rot),
-        sin = Math.sin(rot);
-      outline = outline.map(([x, y]) => [(x - ox) * cos + (y - oy) * sin, (y - oy) * cos - (x - ox) * sin]);
-    }
+    const ox = r.x + r.w / 2,
+      oy = r.y + r.h / 2,
+      cos = Math.cos(rot),
+      sin = Math.sin(rot);
+    const local = (points) => points.map(([x, y]) => [(x - ox) * cos + (y - oy) * sin, (y - oy) * cos - (x - ox) * sin]);
+    if (outline) outline = local(outline);
+    if (quad) quad = { ...quad, points: local(quad.points) };
     e.add(i, {
       outline,
+      quad,
+      group,
       matrix,
       shade,
       clipX,

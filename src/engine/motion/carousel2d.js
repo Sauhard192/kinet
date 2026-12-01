@@ -45,14 +45,20 @@ export function slice(st, i, axis, w, h, a0, a1, s0, s1, mid, cross, opts = {}) 
   // is clipped to its piece of it (drawn tall enough to fill it), so edges
   // follow the curve instead of stepping once per slice.
   const { bent, ...rest } = opts;
-  let outline = null;
+  let outline = null,
+    quad = null;
   if (bent) {
     outline = borderBand(bent.border, c0 - 1e-3, c1 + 1e-3).map(([a, v]) => bent.map(a, v));
     if (outline.length > 2 && outline.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) {
       const reach = Math.max(...outline.map((p) => Math.abs(p[axis === "x" ? 1 : 0] - mid)));
       cross = Math.max(cross, 2 * reach);
     } else outline = null;
+    // The slice's true corners: neighbouring slices share them exactly, so
+    // the image runs on unbroken instead of jogging at every slice.
+    const points = [[a0, -0.5], [a0, 0.5], [a1, 0.5], [a1, -0.5]].map(([a, v]) => bent.map(a, v));
+    if (points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) quad = { a0, a1, axis, points };
   }
+  if (quad) (rest.quad = quad), (rest.group = bent);
   if (axis === "x") {
     const sx = (s1 - s0) / ((a1 - a0) * w),
       sy = cross / h;

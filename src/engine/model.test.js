@@ -78,8 +78,10 @@ test("Properties reset restores template controls and card ratio only", () => {
   assert.equal(reset.settings.isoTilt, defaults.settings.isoTilt);
   assert.equal(reset.settings.isoMotion, defaults.settings.isoMotion);
   assert.equal(reset.cardRatio, defaults.cardRatio);
-  // Other sections and project-level values are untouched.
-  assert.deepEqual([reset.settings.x, reset.settings.y, reset.settings.shadowBlur, reset.settings.gradientAngle], [12, -5, 6, 90]);
+  // Other sections and project-level values are untouched; leftover offsets
+  // (no longer editable) go back to centre.
+  assert.deepEqual([reset.settings.shadowBlur, reset.settings.gradientAngle], [6, 90]);
+  assert.deepEqual([reset.settings.x, reset.settings.y], [0, 0]);
   assert.deepEqual([reset.count, reset.duration, reset.shadow], [4, 7, true]);
   // The remembered template state matches what is shown.
   assert.equal(reset.templateStates["Iso Cascade"].settings.zoom, defaults.settings.zoom);
