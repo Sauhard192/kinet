@@ -13,6 +13,8 @@ import {
   span,
   clamp01,
   inOutCubic,
+  cardBorder,
+  borderBand,
 } from "./multiscene.js";
 
 const u = 0.1; // 1% of the frame's short side
@@ -34,21 +36,33 @@ const travel = (phase, n, pitch, stepped) => {
 // it covers screen span [s0, s1] on that axis, `cross` wide on the other axis
 // and centred on `mid`. The card is drawn whole and clipped, so rounded
 // corners and image fit stay consistent across slices.
-export function slice(st, i, axis, w, h, a0, a1, s0, s1, mid, cross, opts) {
+export function slice(st, i, axis, w, h, a0, a1, s0, s1, mid, cross, opts = {}) {
   // Overlap neighbours slightly so anti-aliased clip edges don't show seams.
   const pad = 0.3 * (a1 - a0);
   const c0 = Math.max(0, a0 - pad),
     c1 = Math.min(1, a1 + pad);
+  // bent: { border, map(a, v) → [x, y] } — the card's true outline. Each slice
+  // is clipped to its piece of it (drawn tall enough to fill it), so edges
+  // follow the curve instead of stepping once per slice.
+  const { bent, ...rest } = opts;
+  let outline = null;
+  if (bent) {
+    outline = borderBand(bent.border, c0 - 1e-3, c1 + 1e-3).map(([a, v]) => bent.map(a, v));
+    if (outline.length > 2 && outline.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y))) {
+      const reach = Math.max(...outline.map((p) => Math.abs(p[axis === "x" ? 1 : 0] - mid)));
+      cross = Math.max(cross, 2 * reach);
+    } else outline = null;
+  }
   if (axis === "x") {
     const sx = (s1 - s0) / ((a1 - a0) * w),
       sy = cross / h;
     const cx = (s0 + s1) / 2 - sx * ((a0 + a1) / 2 - 0.5) * w;
-    st.draw(i, centered(cx, mid, w, h), { ...opts, matrix: [sx, 0, 0, sy], clipX: c0, clipW: c1 - c0 });
+    st.draw(i, centered(cx, mid, w, h), { ...rest, outline, matrix: [sx, 0, 0, sy], clipX: c0, clipW: c1 - c0 });
   } else {
     const sy = (s1 - s0) / ((a1 - a0) * h),
       sx = cross / w;
     const cy = (s0 + s1) / 2 - sy * ((a0 + a1) / 2 - 0.5) * h;
-    st.draw(i, centered(mid, cy, w, h), { ...opts, matrix: [sx, 0, 0, sy], clipY: c0, clipH: c1 - c0 });
+    st.draw(i, centered(mid, cy, w, h), { ...rest, outline, matrix: [sx, 0, 0, sy], clipY: c0, clipH: c1 - c0 });
   }
 }
 
@@ -104,6 +118,17 @@ function ribbon(e, vertical) {
         continue;
       }
       let prev = centre + place(at - along / 2);
+      const start = at - along / 2;
+      const bent = {
+        border: cardBorder(along, across, e.s.radius ?? 0),
+        map: (a, v) => {
+          const pos = start + a * along,
+            z = bend(pos),
+            p0 = centre + place(sign > 0 ? Math.max(-R * Math.PI / 2, Math.min(R * Math.PI / 2, pos)) : pos),
+            q = crossMid + v * across * (sign > 0 ? 1 - 0.55 * p * z : 1 + 0.4 * p * z);
+          return vertical ? [q, p0] : [p0, q];
+        },
+      };
       for (let k = 0; k < slices; k++) {
         const end = at - along / 2 + ((k + 1) * along) / slices;
         if (sign > 0 && Math.abs(end / R) >= Math.PI / 2) break;
@@ -113,7 +138,7 @@ function ribbon(e, vertical) {
         if (s1 <= s0) continue;
         const z = bend(at - along / 2 + ((k + 0.5) * along) / slices);
         const thick = across * (sign > 0 ? 1 - 0.55 * p * z : 1 + 0.4 * p * z);
-        slice(st, i, axis, w, h, k / slices, (k + 1) / slices, s0, s1, crossMid, thick, { shade });
+        slice(st, i, axis, w, h, k / slices, (k + 1) / slices, s0, s1, crossMid, thick, { shade, bent });
       }
     }
   }
@@ -213,6 +238,15 @@ function coverFlow(e, vertical) {
         kk = cam / (cam + q.z);
       return { s: (vertical ? py : px) + (q.a * kk - offset), k: kk };
     };
+    const centreLine = vertical ? px : py;
+    const bent = {
+      border: cardBorder(along, across, e.s.radius ?? 0),
+      map: (a, v) => {
+        const q = edge(a - 0.5),
+          c = centreLine + v * across * q.k;
+        return vertical ? [c, q.s] : [q.s, c];
+      },
+    };
     let prev = edge(-0.5);
     for (let s = 0; s < slices; s++) {
       const next = edge(-0.5 + (s + 1) / slices);
@@ -221,7 +255,7 @@ function coverFlow(e, vertical) {
         cross = across * ((prev.k + next.k) / 2);
       prev = next;
       if (s1 <= s0) continue;
-      slice(st, i, vertical ? "y" : "x", w, h, s / slices, (s + 1) / slices, s0, s1, vertical ? px : py, cross, { alpha, shade });
+      slice(st, i, vertical ? "y" : "x", w, h, s / slices, (s + 1) / slices, s0, s1, centreLine, cross, { alpha, shade, bent });
     }
   }
 }

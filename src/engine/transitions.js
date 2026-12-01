@@ -2,7 +2,10 @@ const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const number = (v, fallback, min, max) => Number.isFinite(v) ? clamp(v, min, max) : fallback;
 export function normalizeTransitions(value, duration) {
   const v = value || {};
+  // Each side can be switched off on its own; saved projects without the flag
+  // keep both sides on.
   const effect = (source = {}) => ({
+    enabled: source.enabled !== false,
     style: ["Fade", "Scale + fade", "Slide + fade"].includes(source.style) ? source.style : "Fade",
     direction: ["Up", "Down", "Left", "Right"].includes(source.direction) ? source.direction : "Up",
     duration: number(source.duration, 1, 0.1, 60),
@@ -10,7 +13,9 @@ export function normalizeTransitions(value, duration) {
     amount: number(source.amount, 50, 0, 90),
   });
   const intro = effect(v.intro), outro = effect(v.outro);
-  const factor = Math.min(1, duration / (intro.duration + outro.duration));
+  // Only sides that play share the loop.
+  const used = (intro.enabled ? intro.duration : 0) + (outro.enabled ? outro.duration : 0);
+  const factor = used > 0 ? Math.min(1, duration / used) : 1;
   intro.duration *= factor;
   outro.duration *= factor;
   return { enabled: v.enabled === true, intro, outro };
@@ -26,6 +31,7 @@ export function applyTransitions(cards, project, time, frameWidth, frameHeight) 
     card.transitionX = 0;
     card.transitionY = 0;
     for (const [kind, effect] of [["intro", config.intro], ["outro", config.outro]]) {
+      if (!effect.enabled) continue;
       const order = kind === "intro" ? index / count : 1 - index / count;
       const stagger = effect.stagger ? effect.amount / 100 : 0;
       const delay = order * effect.duration * stagger;

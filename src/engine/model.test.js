@@ -6,6 +6,10 @@ import {
   initialProject,
   validateProject,
   templates,
+  switchTemplate,
+  templateDefaults,
+  resetTemplateProperties,
+  templatePropertiesAtDefaults,
 } from "./model.js";
 test("keyframes interpolate independent of insertion order and hold outside the range", () => {
   const p = [
@@ -55,3 +59,28 @@ test("rejects malformed and unsupported projects", () => {
 });
 test("all template names are unique", () =>
   assert.equal(new Set(templates.map((t) => t.name)).size, templates.length));
+test("Properties reset restores template controls and card ratio only", () => {
+  const p = switchTemplate(initialProject(), "Iso Cascade");
+  assert.ok(templatePropertiesAtDefaults(p));
+  const defaults = templateDefaults("Iso Cascade");
+  const edited = {
+    ...p,
+    count: 4,
+    duration: 7,
+    shadow: true,
+    cardRatio: defaults.cardRatio === "16:9" ? "1:1" : "16:9",
+    settings: { ...p.settings, zoom: 150, isoTilt: 10, isoMotion: 1, x: 12, y: -5, shadowBlur: 6, gradientAngle: 90 },
+  };
+  assert.ok(!templatePropertiesAtDefaults(edited));
+  const reset = resetTemplateProperties(edited);
+  assert.ok(templatePropertiesAtDefaults(reset));
+  assert.equal(reset.settings.zoom, defaults.settings.zoom);
+  assert.equal(reset.settings.isoTilt, defaults.settings.isoTilt);
+  assert.equal(reset.settings.isoMotion, defaults.settings.isoMotion);
+  assert.equal(reset.cardRatio, defaults.cardRatio);
+  // Other sections and project-level values are untouched.
+  assert.deepEqual([reset.settings.x, reset.settings.y, reset.settings.shadowBlur, reset.settings.gradientAngle], [12, -5, 6, 90]);
+  assert.deepEqual([reset.count, reset.duration, reset.shadow], [4, 7, true]);
+  // The remembered template state matches what is shown.
+  assert.equal(reset.templateStates["Iso Cascade"].settings.zoom, defaults.settings.zoom);
+});

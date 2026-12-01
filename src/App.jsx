@@ -7,6 +7,7 @@ import { libraryInitialized, markLibraryInitialized, listProjects, putProject, r
 import { normalizeControlValue } from "./engine/controls.js";
 import React, { useEffect, useRef, useState } from "react";
 import Gallery from "./components/Gallery.jsx";
+import TemplateSearch from "./components/TemplateSearch.jsx";
 import Properties from "./components/Properties.jsx";
 import Stage from "./components/Stage.jsx";
 import Timeline from "./components/Timeline.jsx";
@@ -21,6 +22,15 @@ import {
 import { chooseSaveFile, writeSaveFile } from "./engine/saveFile.js";
 import ExportModal from "./components/ExportModal.jsx";
 const STORAGE = "kinet-local-project-v1";
+const RECENT_TEMPLATES = "kinet-recent-templates";
+function loadRecentTemplates() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_TEMPLATES));
+    return Array.isArray(list) ? list.filter((n) => typeof n === "string").slice(0, 5) : [];
+  } catch {
+    return [];
+  }
+}
 // Older browser saves are recognized by their schema and storage suffix.
 // Keep the original entries intact; autosave writes the Kinet namespace.
 function readStoredValue(suffix) {
@@ -105,7 +115,8 @@ export default function App() {
     [panel, setPanel] = useState(null),
     [modal, setModal] = useState(null),
     [toast, setToast] = useState(""),
-    [saved, setSaved] = useState(true);
+    [saved, setSaved] = useState(true),
+    [recentTemplates, setRecentTemplates] = useState(loadRecentTemplates);
   const canvasRef = useRef(null),
     fileRef = useRef(null),
     importRef = useRef(null),
@@ -139,6 +150,17 @@ export default function App() {
       historyIndex.current = history.current.length - 1;
       refreshHistory((n) => n + 1);
     }
+  };
+  const selectTemplate = (name) => {
+    change((p) => switchTemplate(p, name));
+    clock.current.time = 0;
+    setPlaying(true);
+    setSelected(-1);
+    setRecentTemplates((list) => {
+      const next = [name, ...list.filter((n) => n !== name)].slice(0, 5);
+      try { localStorage.setItem(RECENT_TEMPLATES, JSON.stringify(next)); } catch { /* storage unavailable */ }
+      return next;
+    });
   };
   const undo = () => {
     if (historyIndex.current <= 0) return;
@@ -312,12 +334,27 @@ export default function App() {
   };
   useEffect(() => {
     function key(e) {
+      // Switches and checkboxes keep undo/redo; other fields keep their keys.
+      const toggle = e.target.tagName === "INPUT" && e.target.type === "checkbox";
+      const undoKey = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z";
+      const blocked = modal || upload || view !== "editor" || !libraryReady;
+      // ⌘K / Ctrl+K opens template search from anywhere in the editor, fields included.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k" && !blocked) {
+        e.preventDefault();
+        setModal("template-search");
+        return;
+      }
       if (
-        ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) ||
+        (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && !(toggle && undoKey)) ||
         e.target.isContentEditable ||
-        modal || upload || view !== "editor" || !libraryReady
+        blocked
       )
         return;
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setModal("template-search");
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         setPlaying((v) => !v);
@@ -504,12 +541,8 @@ export default function App() {
       {libraryError && !storageNoticeHidden && <div className="editor-storage-notice" role="alert"><span>{libraryError}</span> <Button onClick={saveProject}>Save project file</Button> <Button onClick={showProjects}>All projects</Button><IconButton name="close" label="Dismiss warning" onClick={() => setStorageNoticeHidden(true)} /></div>}
       <Gallery
         current={project.template}
-        onSelect={(name) => {
-          change((p) => switchTemplate(p, name));
-          clock.current.time = 0;
-          setPlaying(true);
-          setSelected(-1);
-        }}
+        onSelect={selectTemplate}
+        onOpenSearch={() => setModal("template-search")}
         onClose={() => setPanel(null)}
       />
       <main className="workspace" aria-label="Editor canvas">
@@ -646,6 +679,14 @@ export default function App() {
           </div>
         </>}
       </Modal>}
+      {modal === "template-search" && (
+        <TemplateSearch
+          current={project.template}
+          recent={recentTemplates}
+          onSelect={selectTemplate}
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal === "export" && (
         <ExportModal
           project={project}
@@ -684,6 +725,10 @@ export default function App() {
             <p>
               <kbd>⌘ / Ctrl Z</kbd>
               <span>Undo · add Shift to redo</span>
+            </p>
+            <p>
+              <kbd>⌘ / Ctrl K</kbd>
+              <span>Search templates · or press /</span>
             </p>
             <p>
               <kbd>Drag</kbd>

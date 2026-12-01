@@ -60,9 +60,19 @@ export function stage(e, padding) {
   let order = 0;
   // r: top-left rect in frame units. Later draws sit on top.
   // matrix: a canvas-space affine applied around the card centre (after rot).
-  const draw = (i, r, { alpha = 1, rot = 0, matrix = null, shade = 1, clipX = 0, clipW = 1, clipY = 0, clipH = 1, clipPoly = null, fill = null } = {}) => {
+  // outline: optional polygon in frame units that also clips the card (a bent
+  // card's true edge, shared by its slices); stored relative to the card centre.
+  const draw = (i, r, { alpha = 1, rot = 0, matrix = null, shade = 1, clipX = 0, clipW = 1, clipY = 0, clipH = 1, clipPoly = null, fill = null, outline = null } = {}) => {
     if (alpha <= 0.001 || r.w <= 0 || r.h <= 0) return;
+    if (outline) {
+      const ox = r.x + r.w / 2,
+        oy = r.y + r.h / 2,
+        cos = Math.cos(rot),
+        sin = Math.sin(rot);
+      outline = outline.map(([x, y]) => [(x - ox) * cos + (y - oy) * sin, (y - oy) * cos - (x - ox) * sin]);
+    }
     e.add(i, {
+      outline,
       matrix,
       shade,
       clipX,
@@ -95,6 +105,56 @@ export function stage(e, padding) {
   };
 }
 export const centered = (x, y, w, h) => ({ x: x - w / 2, y: y - h / 2, w, h });
+// A card's rounded border in card fractions: a runs 0..1 along the card,
+// v −½..½ across it. Map the points to the screen to get a bent card's outline.
+let border, borderKey;
+export function cardBorder(along, across, radiusPct) {
+  const key = `${along}|${across}|${radiusPct}`;
+  if (key === borderKey) return border;
+  const r = Math.min(along, across) * Math.min(0.5, Math.max(0, radiusPct) / 100),
+    ra = r / along,
+    rv = r / across,
+    pts = [];
+  const arc = (ca, cv, from) => {
+    for (let k = 0; k <= 6; k++) {
+      const t = from + (k / 6) * (Math.PI / 2);
+      pts.push([ca + ra * Math.cos(t), cv + rv * Math.sin(t)]);
+    }
+  };
+  const edge = (v, forward) => {
+    for (let k = 1; k < 48; k++) {
+      const f = forward ? k / 48 : 1 - k / 48;
+      pts.push([ra + (1 - 2 * ra) * f, v]);
+    }
+  };
+  arc(ra, -0.5 + rv, Math.PI);
+  edge(-0.5, true);
+  arc(1 - ra, -0.5 + rv, 1.5 * Math.PI);
+  arc(1 - ra, 0.5 - rv, 0);
+  edge(0.5, false);
+  arc(ra, 0.5 - rv, 0.5 * Math.PI);
+  borderKey = key;
+  return (border = pts);
+}
+// The part of a border polygon with lo ≤ a ≤ hi (a slice's span of the card).
+export function borderBand(points, lo, hi) {
+  const cut = (pts, keep, at) => {
+    const out = [];
+    for (let k = 0; k < pts.length; k++) {
+      const p = pts[k],
+        q = pts[(k + 1) % pts.length],
+        inP = keep(p[0]),
+        inQ = keep(q[0]);
+      if (inP) out.push(p);
+      if (inP !== inQ) {
+        const t = (at - p[0]) / (q[0] - p[0]);
+        out.push([at, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    return out;
+  };
+  return cut(cut(points, (a) => a >= lo, lo), (a) => a <= hi, hi);
+}
 export function fit(box, ratio) {
   let w = box.w,
     h = box.h;

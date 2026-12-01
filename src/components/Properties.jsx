@@ -4,8 +4,8 @@ import Button from "./Button.jsx";
 import MediaSlotPreview from "./MediaSlotPreview.jsx";
 import MediaCount from "./MediaCount.jsx";
 import ColorField from "./ColorField.jsx";
-import { getTemplateControls, templatePanels, panelWithoutRatio } from "../engine/controls.js";
-import PropertyControl from "./PropertyControl.jsx";
+import { getTemplateControls, templatePanels, panelWithoutRatio, panelWithoutZoom } from "../engine/controls.js";
+import PropertyControl, { useNote } from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
 const isoTemplates = new Set(["Iso Cascade", "Iso Focus", "Iso Orbit"]);
 import { usesThree } from "../engine/layout3d.js";
@@ -15,6 +15,8 @@ import {
   groups,
   templates,
   resetTemplate,
+  resetTemplateProperties,
+  templatePropertiesAtDefaults,
   moveMedia,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
@@ -26,23 +28,47 @@ const carouselFlowTemplates = new Set(
   groups.find((group) => group.name === "CAROUSEL & FLOW").items.map(([name]) => name),
 );
 
-function Section({ title, children, collapsible = false, initialOpen = true, ...props }) {
-  const [open, setOpen] = useState(initialOpen);
+// Collapsible sections remember whether they were open, per section name.
+const sectionKey = (name) => `kinet.section.${name}`;
+function readOpen(name, fallback) {
+  try {
+    const value = localStorage.getItem(sectionKey(name));
+    return value === null ? fallback : value === "1";
+  } catch {
+    return fallback;
+  }
+}
+function Section({ title, children, collapsible = false, initialOpen = true, actions = null, storageName, ...props }) {
+  const label = title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title;
+  // Media's title carries its slot count, so it can pass a stable name.
+  const name = storageName || label;
+  const [open, setOpen] = useState(() => (collapsible ? readOpen(name, initialOpen) : true));
+  const toggle = () => {
+    setOpen(!open);
+    try {
+      localStorage.setItem(sectionKey(name), open ? "0" : "1");
+    } catch {
+      // Storage may be unavailable (private mode); the section still toggles.
+    }
+  };
+  const heading = collapsible ? (
+    <AccordionHeading className="section-heading text-section-title" expanded={open} onClick={toggle}>
+      {label}
+    </AccordionHeading>
+  ) : (
+    <h3 className="text-section-title">{label}</h3>
+  );
   return (
     <section className="property-section" {...props}>
-      {collapsible ? (
-        <AccordionHeading
-          className="section-heading text-section-title"
-          expanded={open}
-          onClick={() => setOpen(!open)}
-        >
-          {title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title}
-        </AccordionHeading>
-      ) : (
-        <h3 className="text-section-title">
-          {title === title.toUpperCase() ? title.charAt(0) + title.slice(1).toLowerCase() : title}
-        </h3>
-      )}
+      {actions ? (
+        // Actions sit right after the title text; the heading button still
+        // spans the row (title to chevron), so the rest of it toggles.
+        <div className={`section-heading-row${open ? "" : " collapsed"}`}>
+          {heading}
+          <span className="section-heading-sizer text-section-title" aria-hidden="true">{label}</span>
+          <span className="section-heading-actions">{actions}</span>
+        </div>
+      ) : heading}
       {open && children}
     </section>
   );
@@ -59,6 +85,13 @@ export default function Properties({
   notify,
 }) {
   const [hoveredSlot, setHoveredSlot] = useState(null);
+  // Image count field messages live here: the field remounts on every change.
+  const [countError, setCountError] = useState("");
+  const [countNote, setCountNote] = useNote();
+  const countStatus = (status) => {
+    setCountError(status?.error || "");
+    setCountNote(status?.note || "");
+  };
   const [drag, setDrag] = useState(null);
   const [insertion, setInsertion] = useState(null);
   const [announcement, setAnnouncement] = useState("");
@@ -238,13 +271,13 @@ export default function Properties({
           ))}
         </div>
       </Section>
-      <Section title={`MEDIA · ${project.count} SLOTS`} collapsible
+      <Section title={`MEDIA · ${project.count} SLOTS`} collapsible storageName="Media"
         onDragOver={(e)=> { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect="copy"; } }}
         onDrop={(e)=> { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); onMedia("bulk",e.dataTransfer.files); } }}>
         <Button variant="secondary" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
         <div className="media-count">
           <span>Number of images</span>
-          <div>
+          <div className="media-count-controls">
             <IconButton name="minus" size="sm" variant="secondary"
               label="Fewer images"
               disabled={project.count <= 1}
@@ -253,6 +286,8 @@ export default function Properties({
             <MediaCount
               key={`${project.id}:${project.template}:${project.count}`}
               value={project.count}
+              onStatus={countStatus}
+              describedBy={countError || countNote ? "media-count-hint" : undefined}
               onCommit={(count) => {
                 change((p) => ({ ...p, count }));
                 if (selected >= count) onSelect(-1);
@@ -269,6 +304,16 @@ export default function Properties({
                 }))
               }
             />
+            {/* Message sits right under the count box, centred on the group. */}
+            {(countError || countNote) && (
+              <p
+                id="media-count-hint"
+                className={`control-hint text-helper media-count-hint${countError ? " control-hint--error" : ""}`}
+                role={countError ? "alert" : undefined}
+              >
+                {countError || countNote}
+              </p>
+            )}
           </div>
         </div>
         <p className="sr-only" id="media-reorder-help">
@@ -418,9 +463,10 @@ export default function Properties({
           }
         />
       </Section>
-      <Section title="Card Intro/Outro" collapsible initialOpen={false}>
+      {/* The section's header is its own on/off switch, not an accordion. */}
+      <section className="property-section">
         <TransitionControls project={project} change={change} />
-      </Section>
+      </section>
       <Section title="Background">
         <SegmentedControl
           compact
@@ -449,9 +495,28 @@ export default function Properties({
         {slider("x")}
         {slider("y")}
       </Section>
-      <section className="property-section controls-section">
+      <Section
+        title="Properties"
+        collapsible
+        className="property-section controls-section"
+        actions={
+          <IconButton
+            name="reset"
+            size="sm"
+            className="section-action"
+            iconSize="var(--icon-size-default)"
+            label="Reset to defaults"
+            aria-label="Reset properties to defaults"
+            disabled={templatePropertiesAtDefaults(project)}
+            onClick={() => {
+              change((p) => resetTemplateProperties(p));
+              notify("Properties reset");
+            }}
+          />
+        }
+      >
         {panel ? <>
-          {slider("zoom")}
+          {!panelWithoutZoom.has(project.template) && slider("zoom")}
           {slider("radius")}
           {panel.filter((entry) => {
             const rule = entry.when || entry[2];
@@ -527,7 +592,7 @@ export default function Properties({
           onChange={(v) => change((p) => ({ ...p, cardRatio: v }))}
         />
         </>}
-      </section>
+      </Section>
       <Section title="SHADOW">
         <label className="switch-label">
           Card shadows
@@ -556,7 +621,7 @@ export default function Properties({
             notify("Template defaults restored");
           }}
         >
-          Reset settings
+          Reset all template settings
         </Button>
       </div>
       {hoveredSlot && drag === null && project.media[hoveredSlot.index]?.src && (

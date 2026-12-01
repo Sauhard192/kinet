@@ -162,6 +162,7 @@ export function motionLayout(project, time, { aspectFor } = {}) {
     diagonal: 0,
     clipPoly: null,
     fill: null,
+    outline: null,
     shear: 0,
     matrix: null,
     ...v,

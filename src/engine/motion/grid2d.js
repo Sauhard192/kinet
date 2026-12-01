@@ -3,7 +3,7 @@
 // function of the loop phase. Layout runs in canvas-style frame units (see
 // multiscene.js `stage`): origin top-left, y down, short side = 10 units.
 import { mod } from "./math.js";
-import { stage, centered, setting, choice, lerp, span, clamp01, inOutCubic } from "./multiscene.js";
+import { stage, centered, setting, choice, lerp, span, clamp01, inOutCubic, cardBorder } from "./multiscene.js";
 import { beat, slice } from "./carousel2d.js";
 
 const u = 0.1; // 1% of the frame's short side
@@ -286,6 +286,15 @@ export function tickerTilt(e) {
       for (let i = 0; i < n; i++) {
         const px = i * (w + space) + z * belt + shift - w / 2;
         if (px > wide + w || px + w < -w) continue;
+        // The card's true outline on the tilted plane, shared by its strips.
+        const bent = {
+          border: cardBorder(h, w, e.s.radius ?? 0),
+          map: (a, v) => {
+            const q = project(top + a * h);
+            if (!q.ok) return [NaN, NaN];
+            return [W / 2 + (px + w / 2 - wide / 2 + v * w) * q.k, q.y];
+          },
+        };
         for (let k = 0; k < strips; k++) {
           const y0 = top + (k * h) / strips,
             y1 = top + ((k + 1) * h) / strips;
@@ -295,7 +304,7 @@ export function tickerTilt(e) {
           const mid = project((y0 + y1) / 2).k;
           const cx = W / 2 + (px + w / 2 - wide / 2) * mid;
           if (Math.abs(cx - W / 2) > W / 2 + w * mid) continue;
-          slice(st, i, "y", w, h, k / strips, (k + 1) / strips, a.y, b.y, cx, w * mid, {});
+          slice(st, i, "y", w, h, k / strips, (k + 1) / strips, a.y, b.y, cx, w * mid, { bent });
         }
       }
   }

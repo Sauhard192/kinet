@@ -7,6 +7,7 @@ export default function Modal({
   className,
   closeDisabled = false,
   hideHeader = false,
+  hideClose = false,
 }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -44,7 +45,7 @@ export default function Modal({
           onClick={onClose}
         />
       </div>}
-      {hideHeader && (
+      {hideHeader && !hideClose && (
         <IconButton name="close" label="Close dialog" size="lg" variant="tertiary" iconSize="var(--icon-size-close)" className="modal-close modal-close-floating" disabled={closeDisabled} onClick={onClose} />
       )}
       {children}

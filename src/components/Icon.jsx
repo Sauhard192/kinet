@@ -20,6 +20,7 @@ const assets = {
   drag: "dot-grids.svg",
   undo: "reverse-left.svg",
   redo: "reverse-right.svg",
+  reset: "refresh-ccw-01.svg",
   folder: "folder.svg",
   home: "home.svg",
   play: "play.svg",
@@ -34,6 +35,7 @@ const assets = {
   plusSquare: "plus-square.svg",
   minus: "minus.svg",
   help: "help.svg",
+  search: "search-sm.svg",
 };
 
 export default function Icon({ name, size = "var(--icon-size-default)" }) {

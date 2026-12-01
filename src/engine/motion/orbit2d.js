@@ -13,6 +13,8 @@ import {
   span,
   clamp01,
   inOutCubic,
+  cardBorder,
+  borderBand,
 } from "./multiscene.js";
 
 const u = 0.1; // 1% of the frame's short side
@@ -363,7 +365,14 @@ export function vortexSpin(e) {
         });
         continue;
       }
-      // Bend: draw the card as vertical slices, each tangent to the arc.
+      // Bend: draw the card as vertical slices, each tangent to the arc, all
+      // clipped to the card's true outline (an arc band with rounded corners).
+      const border = cardBorder(w, h, e.s.radius ?? 0),
+        bentAt = (f, v) => {
+          const t = a + (f - 0.5) * arc,
+            r = (radius - v * h) * k;
+          return [W / 2 + Math.cos(t) * r, H / 2 + Math.sin(t) * r];
+        };
       for (let s = 0; s < strips; s++) {
         const mid = (s + 0.5) / strips - 0.5,
           θ = a + mid * arc;
@@ -373,12 +382,22 @@ export function vortexSpin(e) {
         const rot = θ + Math.PI / 2,
           ox = Math.cos(rot) * mid * w * k,
           oy = Math.sin(rot) * mid * w * k;
-        const pad = 0.15 / strips;
-        st.draw(image, centered(cx - ox, cy - oy, w * k, h * k), {
+        const pad = 0.15 / strips,
+          c0 = Math.max(0, s / strips - pad),
+          c1 = Math.min(1, (s + 1) / strips + pad);
+        // Stretch the slice across the arc just enough to fill its piece of
+        // the outline (the tangent slice falls short of the inner arc).
+        const x0 = cx - ox,
+          y0 = cy - oy,
+          outline = borderBand(border, c0 - 1e-3, c1 + 1e-3).map(([f, v]) => bentAt(f, v)),
+          reach = Math.max(...outline.map(([x, y]) => Math.abs((y - y0) * Math.cos(rot) - (x - x0) * Math.sin(rot))));
+        st.draw(image, centered(x0, y0, w * k, h * k), {
           rot,
           shade: light,
-          clipX: Math.max(0, s / strips - pad),
-          clipW: Math.min(1, 1 / strips + 2 * pad),
+          clipX: c0,
+          clipW: c1 - c0,
+          matrix: [1, 0, 0, Math.max(1, (2 * reach) / (h * k))],
+          outline,
         });
       }
     }

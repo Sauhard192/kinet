@@ -223,7 +223,8 @@ export function render(
       -h / 2,
       w,
       h,
-      Math.min(w, h) * Math.min(0.5, s.radius / 100),
+      // A bent card's outline carries the rounded corners itself.
+      c.outline ? 0 : Math.min(w, h) * Math.min(0.5, s.radius / 100),
     );
     if (project.shadow) {
       if (!shadow.spread) {
@@ -252,6 +253,20 @@ export function render(
       }
     }
     ctx.clip();
+    if (c.outline) {
+      // Clip to the card's shared outline (card space before the matrix), so
+      // every slice of a bent card follows one smooth edge.
+      const [a, b, m, d] = local || [1, 0, 0, 1],
+        det = a * d - b * m || 1;
+      ctx.beginPath();
+      c.outline.forEach(([px, py], k) => {
+        const X = px * unit,
+          Y = py * unit;
+        (k ? ctx.lineTo : ctx.moveTo).call(ctx, (d * X - m * Y) / det, (a * Y - b * X) / det);
+      });
+      ctx.closePath();
+      ctx.clip();
+    }
     ctx.shadowColor = "transparent";
     const left = c.clipX * w - w / 2,
       top = c.clipY * h - h / 2,

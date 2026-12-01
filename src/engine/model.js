@@ -5,6 +5,7 @@ import {
   normalizeControlValue,
   assertControlValue,
   templatePanels,
+  panelWithoutZoom,
 } from "./controls.js";
 import sourceDefaults from "./templateDefaults.json" with { type: "json" };
 export const groups = [
@@ -227,6 +228,26 @@ export function resetTemplate(project) {
     ratio: project.ratio,
   });
 }
+// Settings shown in other panel sections (Position, Shadow, Background), which
+// the Properties section's reset leaves alone.
+const otherSectionSettings = new Set(["x", "y", "shadowBlur", "shadowSpread", "shadowOpacity", "shadowX", "shadowY", "gradientAngle"]);
+function propertyDefaults(project) {
+  const source = templateDefaults(project.template);
+  const settings = Object.fromEntries(
+    Object.entries(source.settings).filter(([key]) => !otherSectionSettings.has(key)),
+  );
+  return { settings, cardRatio: source.cardRatio };
+}
+// Restore only the Properties section (template controls and card ratio).
+export function resetTemplateProperties(project) {
+  const { settings, cardRatio } = propertyDefaults(project);
+  return rememberTemplate({ ...project, settings: { ...project.settings, ...settings }, cardRatio });
+}
+export function templatePropertiesAtDefaults(project) {
+  const { settings, cardRatio } = propertyDefaults(project);
+  return project.cardRatio === cardRatio &&
+    Object.entries(settings).every(([key, value]) => project.settings[key] === value);
+}
 export function moveMedia(media, from, to) {
   const next = [...media];
   while (next.length <= Math.max(from, to)) next.push(null);
@@ -259,6 +280,8 @@ export function settingsAt(project) {
   if (["Sphere Wall", "Sphere Cascade", "Cylinder Roll", "Curved Parallax"].includes(project.template)) {
     settings.perspective = 18;
   }
+  // Templates without a Zoom control ignore any saved zoom.
+  if (panelWithoutZoom.has(project.template)) settings.zoom = 100;
   return settings;
 }
 export function validateProject(p) {

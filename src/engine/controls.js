@@ -358,6 +358,9 @@ export const panelWithoutRatio = new Set([
   "Grid Reveal", "Spotlight Zoom", "Flip Grid", "Pop Grid", "Center Stage", "Focus Shift", "Zoom Parallax",
   "Diagonal Wipe", "Stripe Reveal", "Split Reveal", "Mosaic Wipe",
 ]);
+// Panel templates sized only by their own controls: no Zoom slider, and zoom
+// is pinned to 100% when rendering.
+export const panelWithoutZoom = new Set(["Wheel Carousel"]);
 export const templatePanels = {
   "Orbit Showcase": [
     spinDirection, ringMotion, ["pulse", null, when("orbitMotion", [1])], ["ringSize", "Ring width"], ["ringHeight"],

@@ -1,55 +1,104 @@
 import Button from "./Button.jsx";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { groups, initialProject, templateDefaults } from "../engine/model.js";
+import { searchTemplates } from "../engine/templateSearch.js";
 import { registerThumbnail } from "../engine/thumbnailScheduler.js";
+import Icon, { IconButton } from "./Icon.jsx";
 import { PanelHeading, AccordionHeading, SelectableCard } from "./UI.jsx";
-function Thumbnail({ name }) {
+export function Thumbnail({ name, size = 240 }) {
   const ref = useRef(null);
   useEffect(() => {
     const p = initialProject();
     Object.assign(p, templateDefaults(name), { template: name, media: [] });
     return registerThumbnail(ref.current, p);
   }, [name]);
-  return <canvas ref={ref} width="240" height="240" aria-hidden="true" />;
+  return <canvas ref={ref} width={size} height={size} aria-hidden="true" />;
 }
-export default function Gallery({ current, onSelect, onClose }) {
+export function groupLabel(name) {
+  return name.charAt(0) + name.slice(1).toLowerCase().replace(/^d /, "D ");
+}
+export default function Gallery({ current, onSelect, onClose, onOpenSearch }) {
   const [closed, setClosed] = useState({});
+  const [query, setQuery] = useState("");
+  const searching = query.trim() !== "";
+  const matches = useMemo(
+    () => searching ? new Set(searchTemplates(query).map((t) => t.name)) : null,
+    [query, searching],
+  );
   return (
     <aside className="gallery panel" aria-label="Motion templates">
       <PanelHeading title="Templates" onClose={onClose} />
-      {groups.map((g) => (
-        <section key={g.name}>
-          <AccordionHeading
-            className="group-heading"
-            expanded={!closed[g.name]}
-            onClick={() => setClosed({ ...closed, [g.name]: !closed[g.name] })}
-          >
-            <span>
-              {g.name.charAt(0) +
-                g.name.slice(1).toLowerCase().replace(/^d /, "D ")}{" "}
-              <span className="count">· {g.items.length}</span>
-            </span>
-          </AccordionHeading>
-          {!closed[g.name] && (
-            <div className="template-grid">
-              {g.items.map(([name]) => (
-                <SelectableCard
-                  as={Button}
-                  selected={current === name}
-                  key={name}
-                  className="template"
-                  title={name}
-                  aria-pressed={current === name}
-                  onClick={() => onSelect(name)}
-                >
-                  <Thumbnail name={name} />
-                  <span>{name}</span>
-                </SelectableCard>
-              ))}
-            </div>
+      <div className="template-filter">
+        <label className="search-field">
+          <Icon name="search" size="var(--icon-size-small)" />
+          <input
+            type="search"
+            aria-label="Filter templates"
+            placeholder="Search templates…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Escape") return;
+              e.preventDefault();
+              if (query) setQuery("");
+              else e.currentTarget.blur();
+            }}
+          />
+          {query ? (
+            <IconButton name="close" label="Clear search" className="search-clear"
+              iconSize="var(--icon-size-small)" onClick={() => setQuery("")} />
+          ) : (
+            <Button className="search-shortcut" aria-label="Open template search (⌘K)"
+              title="Open template search" onClick={onOpenSearch}><kbd>⌘K</kbd></Button>
           )}
-        </section>
-      ))}
+        </label>
+      </div>
+      {searching && !matches.size && (
+        <div className="search-empty" role="status">
+          <p>No templates match “{query.trim()}”</p>
+          <Button variant="secondary" onClick={() => setQuery("")}>Clear search</Button>
+        </div>
+      )}
+      {groups.map((g) => {
+        const shown = searching ? g.items.filter(([name]) => matches.has(name)).length : g.items.length;
+        const expanded = searching || !closed[g.name];
+        return (
+          <section key={g.name} hidden={searching && !shown}>
+            <AccordionHeading
+              className="group-heading"
+              expanded={expanded}
+              onClick={() => {
+                if (searching) return;
+                setClosed({ ...closed, [g.name]: !closed[g.name] });
+              }}
+            >
+              <span>
+                {groupLabel(g.name)}{" "}
+                <span className="count">· {shown}</span>
+              </span>
+            </AccordionHeading>
+            {expanded && (
+              <div className="template-grid">
+                {g.items.map(([name]) => (
+                  <SelectableCard
+                    as={Button}
+                    selected={current === name}
+                    key={name}
+                    className="template"
+                    title={name}
+                    hidden={searching && !matches.has(name)}
+                    aria-pressed={current === name}
+                    onClick={() => onSelect(name)}
+                  >
+                    <Thumbnail name={name} />
+                    <span>{name}</span>
+                  </SelectableCard>
+                ))}
+              </div>
+            )}
+          </section>
+        );
+      })}
     </aside>
   );
 }
