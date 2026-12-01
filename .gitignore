@@ -3,3 +3,5 @@ dist/
 .DS_Store
 *.log
 .claude/
+_preview-check/
+export-qa.html

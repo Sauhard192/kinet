@@ -2,14 +2,14 @@
 
 ## Project
 
-Kinet is a local motion editor for creating animated image showcases.
+Kinet is a browser-based motion editor for creating animated image showcases.
 
-The goal is to reproduce the editor’s core experience, interaction patterns, and visual structure as closely as practical while keeping the codebase clean and maintainable.
+The goal is a fast, predictable editor with a clean, maintainable codebase.
 
 ## Priorities
 
-1. Match editor behavior before visual polish.
-2. Preserve the structure and interaction patterns of the reference product.
+1. Get editor behavior right before visual polish.
+2. Keep interactions consistent across templates, panels and the stage.
 3. Keep the canvas, controls, panels, timeline, and preview/export logic modular.
 4. Reuse existing components and patterns before introducing new abstractions.
 5. Avoid unnecessary dependencies and over-engineering.
@@ -22,7 +22,7 @@ The goal is to reproduce the editor’s core experience, interaction patterns, a
 - Separate UI state from document/animation state.
 - Do not rewrite working systems unless there is a clear reason.
 - Maintain responsive behavior and sensible keyboard/mouse interactions.
-- Match the reference UI closely, but prioritize usability when exact replication is impractical.
+- Follow the existing UI patterns and design tokens; prioritize usability.
 
 ## Main Product Areas
 
@@ -38,7 +38,7 @@ The goal is to reproduce the editor’s core experience, interaction patterns, a
 
 Build features incrementally. For each feature:
 
-1. Understand the reference behavior.
+1. Define the intended behavior.
 2. Check whether an existing component or state system can support it.
 3. Implement the smallest complete version.
 4. Verify interaction behavior before adding polish.

@@ -1,6 +1,17 @@
-# Kinet motion editor
+# Kinet
 
-Kinet is a modular React + Vite + Three.js motion editor for animated image showcases. Runs entirely in the browser; no login, API keys, or backend required.
+Kinet is a motion editor for animated image showcases. Drop in your images, pick a template, tune the motion, and export a video, all in the browser. There's no account, no backend and no upload: your images and projects stay on your machine.
+
+Built with React, Vite and Three.js.
+
+## Features
+
+- **60 animated templates** in nine groups: 3D & perspective, multiscene, isometric, orbit, carousel & flow, grid, spotlight & focus, reveal & wipe, and stack & scatter. Each has its own motion, and every preview is rendered live from the project rather than played from a recording.
+- **Live editing**: play, pause, restart and scrub; change duration and frame ratio (16:9, 4:3, 1:1, 4:5, 3:4, 9:16); per-template controls for size, spacing, tilt, depth and more.
+- **Your media**: upload one image or many at once, reorder by dragging, replace a card by double-clicking it, and change how many slots a template uses. Large images are re-encoded to WebP on import.
+- **Styling**: corner radius, card ratio, shadows, solid, gradient or image backgrounds, plus text and a logo overlay.
+- **Projects**: undo/redo, autosave, a project library with rename, duplicate and delete, and `.kinet.json` backup files you can import again.
+- **Video export**: MP4 or WebM at 720p, 1080p, 2K or 4K, 30 or 60 fps, with one to four loops. Export renders each frame at an exact timestamp, so the result doesn't depend on how fast your machine plays the preview.
 
 ## Run locally
 
@@ -9,57 +20,43 @@ npm install
 npm run dev
 ```
 
-Open the local address printed by Vite. `npm run build` produces the production bundle in `dist`; `npm run preview` serves it. `npm test` runs the engine tests (motion, rendering, controls, project validation and export settings) with Node's built-in test runner. `export-qa.html` is a small manual page for checking local video export.
+Open the address Vite prints.
 
-## Inspected structure and behavior
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Build the production site into `dist/` |
+| `npm run preview` | Serve the production build at `/kinet/` |
+| `npm test` | Run the engine tests (motion, rendering, controls, project files, export settings) |
 
-Kinet uses a light header, a two-column grouped template gallery, a central animated preview with a dotted workspace, and a separately scrolling property inspector. Rounded white panels sit on a gray workspace. Inter typography, black controls, and pink accents provide the visual hierarchy. Playback supports play/pause, restart and seeking. Keyframing is disabled. Narrow layouts retain the Templates and Properties drawers.
+## Deployment
 
-The original appears to be a client-side application with a time-driven canvas or GPU rendering surface and template-specific parameter schemas. This is an inference from observed behavior, not a claim about its private implementation.
+Every push to `main` builds the site and publishes it to GitHub Pages through `.github/workflows/deploy.yml`. The site is served from `/kinet/`, which `vite.config.js` sets as the base path for builds.
 
-## Implemented
+## How it works
 
-- All 63 observed template names, grouped as in the reference, each dispatched to an explicit, independently authored motion implementation. Each preview is rendered from project state rather than prerecorded video.
-- Live canvas animation, pause/play, restart, scrubbing, duration changes and frame aspect ratios.
-- Canvas selection, composition dragging and keyboard positioning; double-click a card to upload an image.
-- Image uploads (including multiple files), slot count changes, drag reordering, accessible move-up controls and removal.
-- Appearance sliders, background colour/gradient/image, card aspect ratio, shadows, text and logo.
-- Template-driven motion with playback and seeking; keyframe editing and evaluation are disabled.
-- Undo/redo, light-only UI, browser autosave, JSON backup/import and new projects.
-- A local project library page with multiple projects, rename, duplicate, delete and composition thumbnails, stored in IndexedDB with a 100 MiB cap (see `PROJECT_STORAGE.md`).
-- Bulk image upload with storage-limit checks and a report of skipped or failed files.
-- MP4 and WebM video export at 720p, 1080p, 2K or 4K, 30 or 60 fps, and one to four loops, with progress and cancellation. Export settings are remembered between sessions.
-- Responsive side drawers, keyboard shortcuts, native focus-trapped dialogs and reduced-motion startup.
+- **Rendering**: 10 depth-based templates render with Three.js (real meshes, a perspective camera and depth testing); the other 50 use Canvas 2D. Three.js is only loaded when a 3D template is first shown. The stage, gallery previews and exports all share the same renderer, so what you see is what you export.
+- **Export**: Kinet first tries the browser's built-in WebCodecs encoder (H.264 for MP4, VP9 or VP8 for WebM). If that isn't available, it falls back to FFmpeg compiled to WebAssembly, which is slower and downloads about 30 MB the first time.
+- **Storage**: projects are saved in your browser (IndexedDB) with a 100 MiB library limit; see `PROJECT_STORAGE.md`. Saved projects belong to that browser, so use a `.kinet.json` backup to move a project elsewhere. Only import backup files you trust.
 
-## Practical differences
+## Project structure
 
-The template motions are approximations rather than reverse-engineered algorithms. All 63 templates now have distinct motion outputs; small math and geometry helpers are shared. See `MOTION_REFERENCE.md` for the implementation scope and fidelity limits. Depth-based templates now use actual Three.js meshes, a perspective camera, GPU depth testing, rounded card masks, and sRGB image textures. 45 templates use Three.js; 18 planar layouts and reveal masks use Canvas 2D. Sample artwork is generated procedurally. No account/cloud sync, video uploads, audio, GIF encoding or proprietary export pipeline is included. Video export renders each frame at a fixed timestamp rather than recording in real time, so output does not depend on playback speed. It first tries the browser's native WebCodecs encoder through mediabunny (H.264 for MP4, VP9 or VP8 for WebM, hardware-accelerated where available). If native encoding is unavailable or fails, it falls back to FFmpeg compiled to WebAssembly (libx264 at CRF 18 for MP4, libvpx for WebM), which encodes in small batches and joins the segments. The FFmpeg fallback is slower. Images are stored as data URLs inside the project; the 100 MiB library cap or browser quota can block a save, in which case the previous saved version is kept and JSON backup remains available. Imported projects should be treated as trusted local files.
-
-## Architecture
-
-- `src/App.jsx`: project state, history, playback clock, persistence and file workflows.
-- `src/components/`: header composition, gallery, stage, inspector, timeline and dialogs.
-- `src/engine/model.js`: template registry, defaults, project validation and interpolation.
-- `src/engine/renderer.js`: original sample artwork, image cropping, reveal masks and deterministic canvas rendering.
-- `src/engine/motion/`: per-template motion registry, pure time-based choreography, easing and composition helpers.
-- `src/engine/export.js`: video export entry point; tries native encoding, then falls back to FFmpeg.
-- `src/engine/nativeExport.js`: WebCodecs encoding through mediabunny.
-- `src/engine/renderVideo.js`, `loadEncoder.js`: FFmpeg.wasm fallback encoder (worker files in `public/assets/encoder/`).
-- `src/engine/exportSettings.js`: export formats, resolutions, frame rates, dimensions and bitrate estimates.
-- `src/engine/projectLibrary.js`: IndexedDB project library and storage limit.
-- `src/engine/mediaImport.js`: single and bulk image import.
+- `src/App.jsx`: project state, history, playback clock, saving and file handling.
+- `src/components/`: header, template gallery, stage, properties panel, timeline and dialogs.
+- `src/engine/model.js`: template registry, defaults, project validation and migrations.
+- `src/engine/motion/`: per-template motion, as pure functions of time and settings.
+- `src/engine/renderer.js`: Canvas 2D rendering, image cropping and reveal masks.
+- `src/engine/threeRenderer.js`, `layout3d.js`, `renderEngine.js`: the Three.js renderer and the switch between 2D and 3D.
+- `src/engine/thumbnailScheduler.js`: animates the gallery previews that are on screen, at up to 24 fps.
+- `src/engine/export.js`, `nativeExport.js`, `renderVideo.js`, `loadEncoder.js`: video export (WebCodecs first, FFmpeg fallback).
 - `src/engine/controls.js`: control labels, ranges and limits per template.
-- `src/styles/styles.css`: editor styles, shared typography, layout and responsive drawers.
+- `src/engine/projectLibrary.js`, `mediaImport.js`: the project library and image import.
+- `src/styles/`: styles and design tokens.
 
-Sample artwork is generated locally. No third-party reference editor source code or assets are bundled.
+## Browser support
 
-## Three.js rendering and live gallery previews
+Kinet needs a recent desktop browser with WebGL for the 3D templates. Unsupported browsers show a message instead of a fallback. Desktop is the priority; small screens get collapsible Templates and Properties drawers.
 
-The renderer is lazy-loaded. All 3D scenes, exported frames and visible gallery cards share one WebGL context and a bounded texture cache. The finished WebGL frame is composited into a 2D output canvas with the existing background, text and logo, keeping video export consistent with the preview. Flat templates bypass Three.js. Camera orbit controls and additional lighting effects have not been added.
+## License
 
-- `layout3d.js` computes deterministic world-space transforms from the playhead and interpolated settings.
-- `threeRenderer.js` owns the camera, scene, rounded card materials, depth testing, texture lifecycle and raycast selection.
-- `renderEngine.js` selects Three.js or Canvas 2D consistently for the stage, thumbnails and exports.
-- `thumbnailScheduler.js` animates visible cards at up to 24 fps, independently of stage playback; offscreen cards and hidden tabs pause. Reduced-motion preferences use static previews.
-
-Desktop previews use a 1920px longest edge. Desktop quality is prioritized; dedicated mobile GPU tuning remains deferred. Three.js requires WebGL support; unsupported browsers show a message rather than silently substituting simulated 3D. Existing project files and browser saves remain compatible.
+[MIT](LICENSE): use, change and share it however you like.
