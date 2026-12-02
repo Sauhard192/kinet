@@ -9,6 +9,7 @@ export default function Stage({
   canvasRef,
   selected,
   onSelect,
+  onMove,
   onMedia,
 }) {
   const [renderError, setRenderError] = useState("");
@@ -20,6 +21,7 @@ export default function Stage({
   const [pixels, setPixels] = useState(null);
   const wrap = useRef(null),
     hits = useRef([]),
+    drag = useRef(null),
     latest = useRef({ selected });
   latest.current = { selected };
   useEffect(() => {
@@ -163,7 +165,7 @@ export default function Stage({
           data-renderer={usesThree(project) ? "threejs" : "canvas2d"}
           width={canvasWidth}
           height={canvasHeight}
-          aria-label={`${project.template} preview. Click a card to select it; double-click a card to replace its image.`}
+          aria-label={`${project.template} preview. Click a card to select it; drag or use the arrow keys to move the composition; double-click a card to replace its image.`}
           tabIndex={0}
           onDoubleClick={() => onMedia(selected >= 0 ? selected : 0)}
           onPointerDown={(e) => {
@@ -182,6 +184,45 @@ export default function Stage({
                 y,
                 hits.current,
               ),
+            );
+            drag.current = {
+              clientX: e.clientX,
+              clientY: e.clientY,
+              x: projectRef.current.settings.x,
+              y: projectRef.current.settings.y,
+              width: rect.width,
+              height: rect.height,
+              moved: false,
+            };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const d = drag.current;
+            if (!d) return;
+            const dx = e.clientX - d.clientX,
+              dy = e.clientY - d.clientY;
+            // A click that wobbles a pixel or two only selects a card.
+            if (!d.moved && Math.hypot(dx, dy) < 3) return;
+            d.moved = true;
+            onMove(d.x + (dx / d.width) * 100, d.y + (dy / d.height) * 100, false);
+          }}
+          onPointerUp={() => {
+            // Record the whole drag as one undo step.
+            if (drag.current?.moved) onMove(null, null, true);
+            drag.current = null;
+          }}
+          onPointerCancel={() => {
+            if (drag.current?.moved) onMove(null, null, true);
+            drag.current = null;
+          }}
+          onKeyDown={(e) => {
+            if (!e.key.startsWith("Arrow")) return;
+            e.preventDefault();
+            const { x, y } = projectRef.current.settings;
+            onMove(
+              x + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0),
+              y + (e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0),
+              true,
             );
           }}
         />

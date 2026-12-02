@@ -237,9 +237,9 @@ export function resetTemplate(project) {
     ratio: project.ratio,
   });
 }
-// Settings shown in other panel sections (Shadow, Background), which the
-// Properties section's reset leaves alone.
-const otherSectionSettings = new Set(["shadowBlur", "shadowSpread", "shadowOpacity", "shadowX", "shadowY", "gradientAngle"]);
+// Settings shown in other panel sections (Position, Shadow, Background), which
+// the Properties section's reset leaves alone.
+const otherSectionSettings = new Set(["x", "y", "shadowBlur", "shadowSpread", "shadowOpacity", "shadowX", "shadowY", "gradientAngle"]);
 function propertyDefaults(project) {
   const source = templateDefaults(project.template);
   const settings = Object.fromEntries(
@@ -256,6 +256,16 @@ export function templatePropertiesAtDefaults(project) {
   const { settings, cardRatio } = propertyDefaults(project);
   return project.cardRatio === cardRatio &&
     Object.entries(settings).every(([key, value]) => project.settings[key] === value);
+}
+// The Position section's reset: move the composition back to its template's
+// default offset (centre for every current template).
+export function resetPosition(project) {
+  const { x, y } = templateDefaults(project.template).settings;
+  return rememberTemplate({ ...project, settings: { ...project.settings, x, y } });
+}
+export function positionAtDefaults(project) {
+  const { x, y } = templateDefaults(project.template).settings;
+  return project.settings.x === x && project.settings.y === y;
 }
 export function moveMedia(media, from, to) {
   const next = [...media];
@@ -291,9 +301,6 @@ export function settingsAt(project) {
   }
   // Templates without a Zoom control ignore any saved zoom.
   if (panelWithoutZoom.has(project.template)) settings.zoom = 100;
-  // Compositions are always centred; offsets in older saves are ignored.
-  settings.x = 0;
-  settings.y = 0;
   return settings;
 }
 export function validateProject(p) {

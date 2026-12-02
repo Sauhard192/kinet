@@ -562,6 +562,19 @@ export default function App() {
           canvasRef={canvasRef}
           selected={selected}
           onSelect={setSelected}
+          onMove={(x, y, commit) =>
+            change(
+              (p) => ({
+                ...p,
+                settings: {
+                  ...p.settings,
+                  x: x === null ? p.settings.x : Math.max(-50, Math.min(50, x)),
+                  y: y === null ? p.settings.y : Math.max(-50, Math.min(50, y)),
+                },
+              }),
+              commit,
+            )
+          }
           onMedia={chooseMedia}
         />
         <Timeline
@@ -728,6 +741,14 @@ export default function App() {
             <p>
               <kbd>⌘ / Ctrl E</kbd>
               <span>Export video</span>
+            </p>
+            <p>
+              <kbd>Drag</kbd>
+              <span>Move the composition on the canvas</span>
+            </p>
+            <p>
+              <kbd>Arrow keys</kbd>
+              <span>Nudge the composition when the canvas is focused</span>
             </p>
             <p>
               <kbd>Double-click</kbd>

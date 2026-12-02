@@ -17,6 +17,8 @@ import {
   resetTemplate,
   resetTemplateProperties,
   templatePropertiesAtDefaults,
+  resetPosition,
+  positionAtDefaults,
   moveMedia,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
@@ -490,6 +492,29 @@ export default function Properties({
             )}
           </>
         )}
+      </Section>
+      <Section
+        title="Position"
+        collapsible
+        initialOpen={false}
+        actions={
+          <IconButton
+            name="reset"
+            size="sm"
+            className="section-action"
+            iconSize="var(--icon-size-default)"
+            label="Reset to defaults"
+            aria-label="Reset position to centre"
+            disabled={positionAtDefaults(project)}
+            onClick={() => {
+              change((p) => resetPosition(p));
+              notify("Position reset");
+            }}
+          />
+        }
+      >
+        {slider("x")}
+        {slider("y")}
       </Section>
       <Section
         title="Properties"
