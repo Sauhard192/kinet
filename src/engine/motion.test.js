@@ -203,3 +203,26 @@ test("every tilt slider shown in the properties panel changes the layout", () =>
     assert.notDeepEqual(a, b, `${name} ${key}`);
   }
 });
+test("Depth Scroll controls: card count, layouts, direction, wobble and fade", () => {
+  const p = project("Depth Scroll");
+  const at = (settings, time = 3) =>
+    motionLayout({ ...p, settings: { ...p.settings, ...settings } }, time);
+  // Card count is independent of the number of images.
+  assert.equal(at({ depthCards: 24 }).cards.length, 24);
+  assert.equal(at({ depthCards: 40 }).cards.length, 40);
+  // Scatter spreads cards across the frame; Fan lines them up on one ray.
+  const fan = at({ depthLayout: 0 }).cards,
+    scatter = at({ depthLayout: 1 }).cards;
+  const onRay = (c) => Math.abs(Math.atan2(c.y, c.x) - (58 * Math.PI) / 180) < 1e-6 || Math.hypot(c.x, c.y) < 1e-9;
+  assert.ok(fan.every(onRay));
+  assert.ok(!scatter.every(onRay));
+  // Backward plays the same field in reverse.
+  const forward = at({ depthDirection: 0 }, 2).cards,
+    backward = at({ depthDirection: 1 }, p.duration - 2).cards;
+  forward.forEach((c, i) => assert.ok(Math.abs(c.z - backward[i].z) < 1e-9));
+  // Wobble moves cards; zero wobble leaves them on their straight paths.
+  assert.notDeepEqual(at({ wobble: 60 }).cards.map((c) => c.x), at({ wobble: 0 }).cards.map((c) => c.x));
+  // Depth fade dims distant cards.
+  const farthest = (cards) => cards.reduce((a, b) => (b.z < a.z ? b : a));
+  assert.ok(farthest(at({ depthFade: 90 }).cards).opacity < farthest(at({ depthFade: 0 }).cards).opacity);
+});

@@ -59,7 +59,6 @@ export const gapTemplates = new Set([
   "Cylinder Roll",
   "Curved Parallax",
   "Cards Spiral",
-  "Depth Scroll",
   "Cover Ring",
   "Cover Ring Vertical",
   "Triple Scene",

@@ -184,6 +184,13 @@ export const sharedControls = {
   tossSpin: control("Spin", 12, [0, 45], [0, 90], 1, "°"),
   tossFlow: control("Flow", 1, [0, 1], [0, 1], 1, ""),
   danceSpacing: control("Spacing", 0, [-20, 20], [-50, 50]),
+  // Depth Scroll
+  depthCards: control("Card count", 24, [4, 50], [1, 80], 1, ""),
+  depthGap: control("Depth gap", 32, [18, 80], [5, 100]),
+  spreadAngle: control("Spread angle", -58, [-180, 180], [-180, 180], 1, "°"),
+  wobble: control("Wobble", 0, [0, 100], [0, 100]),
+  depthLayout: control("Layout", 1, [0, 1], [0, 1], 1, ""),
+  depthDirection: control("Direction", 0, [0, 1], [0, 1], 1, ""),
 };
 export const defaultSettings = Object.fromEntries(
   Object.entries(sharedControls).map(([k, c]) => [k, c.default]),
@@ -255,11 +262,16 @@ ranges(
   ],
   { cardSize: [8, 80], gap: [0, 40], perspective: [0, 65] },
 );
-ranges(["Cards Spiral", "Depth Scroll"], {
+ranges(["Cards Spiral"], {
   cardSize: [8, 65],
   gap: [0, 35],
   perspective: [0, 75],
 });
+templateOverrides["Depth Scroll"] = {
+  cardSize: { default: 25, sliderRange: [20, 70] },
+  spread: { default: 74, sliderRange: [0, 120], hardRange: [0, 150] },
+  depthFade: { default: 45, sliderRange: [0, 100] },
+};
 
 templateOverrides["Globe Gallery"] = {
   ...templateOverrides["Globe Gallery"],
@@ -386,6 +398,13 @@ export const templatePanels = {
     ["perspective"],
     pick("cardFacing", "Cards", [[0, "Face front"], [1, "Follow rotation"]]),
     ["cardSize"],
+  ],
+  "Depth Scroll": [
+    ["cardSize"], ["depthCards"], ["depthGap"], ["spread"],
+    ["spreadAngle", null, when("depthLayout", [0])],
+    ["wobble"], ["depthFade"],
+    pick("depthLayout", "Layout", [[0, "Fan"], [1, "Scatter"]]),
+    pick("depthDirection", "Direction", [[0, "Forward"], [1, "Backward"]]),
   ],
   "Vortex Spin": [
     ["rings"], ["ringSize", "Ring size"], ["cardSize"],

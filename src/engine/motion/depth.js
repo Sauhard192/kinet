@@ -1,4 +1,4 @@
-import { TAU, mod, clamp, edge, stepped } from "./math.js";
+import { TAU, mod, clamp, edge, ramp, hash, stepped } from "./math.js";
 import { gridCapacity, ringRadius } from "./sizing.js";
 
 export function ringOrbit(e) {
@@ -350,35 +350,68 @@ export function spiral(e) {
     });
   }
 }
+// Depth Scroll: a field of front-facing cards spaced evenly along the depth
+// axis, all gliding toward (Forward) or away from (Backward) the camera. Each
+// card makes one full far-to-near pass per loop, so the loop is seamless.
+//   Scatter: cards sit at fixed random spots across the frame; most are far
+//            off specks, and the few near ones grow and drift out past the edges.
+//   Fan:     cards line up in one stack that recedes from the centre along
+//            the Spread angle, so the front card leads a trail behind it.
 export function depthScroll(e) {
-  const w = e.width(2.5);
-  // Card size changes only panel dimensions, never density or travel spacing.
-  const count = e.ref.cardCount ?? 24;
-  const cursor = e.phase * e.n;
-  const pairs = Math.max(1, Math.floor(e.n / 2));
-  // Let the shared renderer zoom the whole composition without compensating
-  // by moving its cards back toward the center.
-  const extentX = e.fw * 0.75;
-  const extentY = e.fh * 0.75;
-  for (let i = 0; i < count; i++) {
-    const logical = i - Math.floor(cursor),
-      identity = mod(logical, e.n),
-      p = (i + mod(cursor)) / count;
-    // Opposite pairs balance every image cycle without random vertical bias.
-    // Alternating sides also keeps consecutive foreground cards distributed.
-    const pair = Math.floor(identity / 2);
-    const angle = (pair * 0.61803398875 + 0.125) * TAU;
-    const sign = identity % 2 ? -1 : 1;
-    const oddCenter = e.n % 2 && identity === e.n - 1;
-    const radial = oddCenter ? 0 : Math.sqrt((pair + 1) / pairs);
-    const cos = Math.cos(angle), sin = Math.sin(angle);
-    const square = Math.max(Math.abs(cos), Math.abs(sin));
-    e.add(logical, {
-      x: sign * cos / square * radial * extentX,
-      y: sign * sin / square * radial * extentY,
-      z: -58 + p * 64,
-      width: w,
-      opacity: edge(p, 0.08),
+  const s = e.s;
+  const count = Math.max(1, Math.round(s.depthCards ?? 24));
+  const fan = Math.round(s.depthLayout ?? 1) === 0;
+  const backward = Math.round(s.depthDirection ?? 0) === 1;
+  // Match the renderer's camera so cards end their pass just short of it.
+  const fov = ((18 + s.perspective * 0.65) * Math.PI) / 180;
+  const camera = e.fh / 2 / Math.tan(fov / 2);
+  const near = camera * 0.4;
+  // A deep field keeps most cards small, with only a few close at any time.
+  const gap = (s.depthGap / 32) * 9;
+  const depth = count * gap;
+  const width = (Math.min(e.fw, e.fh) * s.cardSize) / 100;
+  const spread = s.spread / 74;
+  const fade = s.depthFade / 100;
+  const wobble = (s.wobble ?? 0) / 100;
+  const angle = ((s.spreadAngle ?? -58) * Math.PI) / 180;
+  // Screen angles run clockwise with y down; the 3D scene has y up.
+  const dirX = Math.cos(angle),
+    dirY = -Math.sin(angle);
+  const direction = backward ? -1 : 1;
+  for (let k = 0; k < count; k++) {
+    // f runs 0 (farthest) → 1 (nearest); cards are evenly staggered in depth.
+    const f = mod(k / count + direction * e.phase);
+    const z = near - (1 - f) * depth;
+    // Distance from the camera relative to the frame plane (1 at z = 0).
+    const reach = (camera - z) / camera;
+    let x, y;
+    if (fan) {
+      // Offsets scale with distance, so on screen the trail spreads evenly
+      // from the front card out toward the frame corner.
+      const behind = ((near - z) / depth) * spread * 9 * reach;
+      x = dirX * behind;
+      y = dirY * behind;
+    } else {
+      const u = hash(k + 0.31) * 2 - 1,
+        v = hash(k * 1.73 + 17.9) * 2 - 1;
+      // Far cards gather slightly toward the centre; near ones drift outward.
+      const drift = Math.pow(reach, 0.75) * spread * 1.1;
+      x = (u * e.fw) / 2 * drift;
+      y = (v * e.fh) / 2 * drift;
+    }
+    if (wobble) {
+      const sway = wobble * 0.8 * Math.pow(reach, 0.75);
+      x += Math.sin(TAU * 2 * e.phase + k * 2.399) * sway;
+      y += Math.cos(TAU * 3 * e.phase + k * 1.713) * sway * 0.7;
+    }
+    e.add(k, {
+      x,
+      y,
+      z,
+      rz: wobble ? Math.sin(TAU * 2 * e.phase + k * 1.1) * wobble * 0.15 : 0,
+      width,
+      // Fade in at the far end, out just before the camera, and dim with depth.
+      opacity: ramp(f, 0, 0.05) * (1 - ramp(f, 0.93, 1)) * (1 - fade * (1 - f)),
     });
   }
 }

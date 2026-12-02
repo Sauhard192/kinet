@@ -152,7 +152,8 @@ function configure(width, height, project, time, options = {}) {
     (5 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) *
       Math.max(1, height / width),
   );
-  camera.far = project.template === "Curved Parallax" ? 1000 : 150;
+  // Deep layouts place cards far beyond the usual 150-unit range.
+  camera.far = ["Curved Parallax", "Depth Scroll"].includes(project.template) ? 1000 : 150;
   camera.updateProjectionMatrix();
   group.position.set(
     (s.x / 10) * Math.max(1, width / height),
@@ -207,7 +208,7 @@ function configure(width, height, project, time, options = {}) {
     }
     // Darken distant cards without making overlapping faces transparent.
     mesh.material.color.setScalar(
-      c.shade * (["Globe Gallery", "Curved Parallax"].includes(project.template) ? 1 : Math.max(0.25, 1 - (Math.max(0, -c.z) * s.fade) / 1200)),
+      c.shade * (["Globe Gallery", "Curved Parallax", "Depth Scroll"].includes(project.template) ? 1 : Math.max(0.25, 1 - (Math.max(0, -c.z) * s.fade) / 1200)),
     );
     mesh.userData.uniforms.radius.value = Math.min(0.5, s.radius / 100);
     mesh.userData.uniforms.aspect.value = effectiveRatio;
