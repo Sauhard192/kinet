@@ -65,7 +65,6 @@
   --curve-16: 16px;
   --border-width-default: 1px;
   --border-width-focus: 2px;
-  --border-width-selection: 3px;
   --duration-hover: 0.15s;
   --duration-press: 0.12s;
   --duration-enter: 0.22s;
@@ -107,7 +106,6 @@
   --feedback-success: var(--neutral-950);
   --scrollbar-thumb: var(--neutral-200);
   --canvas-grid: var(--alpha-grid);
-  --canvas-selection: var(--neutral-950);
 
   /* Semantic roles — typography, completed by classes in styles.css */
   --text-badge-size: var(--font-size-8);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { render, sampleCard } from "./renderer.js";
+import { render, sampleCard, FOCUS_DIM } from "./renderer.js";
 import {
   initialProject,
   templates,
@@ -84,26 +84,28 @@ test("card aspect changes remain effective in panel layouts", () => {
   }
 });
 
-test("selection uses supplied UI tokens without adding a border to exports", () => {
-  const p = {
-    ...initialProject(),
-    ...templateDefaults("Focus Shift"),
-    template: "Focus Shift",
-  };
-  const hits = render(context(), 1080, 1080, p, 0.2);
-  assert.ok(hits.length);
-  const ctx = context();
-  const borders = [];
-  ctx.strokeRect = () => borders.push([ctx.strokeStyle, ctx.lineWidth]);
-  render(ctx, 1080, 1080, p, 0.2, {
-    selected: hits[0].i,
-    selectionStyle: { color: "rebeccapurple", width: 5 },
-  });
-  assert.ok(borders.length);
-  assert.ok(
-    borders.every(([color, width]) => color === "rebeccapurple" && width === 5),
-  );
-  borders.length = 0;
-  render(ctx, 1080, 1080, p, 0.2);
-  assert.equal(borders.length, 0);
+test("cards are drawn without any outline, including bent and sliced cards", () => {
+  for (const template of ["Focus Shift", "Card Totem", "Cover Flow", "Iso Cascade", "Diagonal Wipe"]) {
+    const p = { ...initialProject(), ...templateDefaults(template), template };
+    const ctx = context();
+    let strokes = 0;
+    ctx.stroke = ctx.strokeRect = () => strokes++;
+    const hits = render(ctx, 1080, 1080, p, 0.2);
+    assert.ok(hits.length, template);
+    assert.equal(strokes, 0, template);
+  }
+});
+
+test("hovering a slot fades every other card and keeps all of that slot's cards", () => {
+  const p = { ...initialProject(), ...templateDefaults("Stack Slide"), template: "Stack Slide" };
+  const plain = render(context(), 1080, 1080, p, 2).map((h) => ({ ...h }));
+  const focused = render(context(), 1080, 1080, p, 2, { focusSlot: plain[0].i });
+  assert.equal(focused.length, plain.length);
+  for (const h of focused) {
+    const before = plain.find((b) => b.i === h.i && b.cx === h.cx && b.cy === h.cy);
+    if (h.i === plain[0].i) assert.equal(h.opacity, before.opacity);
+    else assert.ok(Math.abs(h.opacity - before.opacity * FOCUS_DIM) < 1e-12);
+  }
+  // Without a hovered slot (exports, previews) nothing is faded.
+  assert.deepEqual(render(context(), 1080, 1080, p, 2).map((h) => h.opacity), plain.map((h) => h.opacity));
 });

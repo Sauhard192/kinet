@@ -1,7 +1,7 @@
 import { shadowStyle, shadowSpreadFilter } from "./shadow.js";
 import { cardAspect, cropScale, imageSize } from "./crop.js";
 import * as THREE from "three";
-import { cardTexture, render as render2d, renderOverlay } from "./renderer.js";
+import { cardTexture, focusCards, render as render2d, renderOverlay } from "./renderer.js";
 import { layout3d } from "./layout3d.js";
 
 const transitionOffset = new THREE.Vector3();
@@ -100,15 +100,13 @@ function makeCard() {
     cylinderArc: { value: 0 },
     radius: { value: 0.03 },
     aspect: { value: 0.86 },
-    selected: { value: 0 },
-    selectionColor: { value: new THREE.Vector3() },
     cropScale: { value: new THREE.Vector2(1, 1) },
   };
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <common>",
-      "#include <common>\nuniform float radius; uniform float aspect; uniform float selected; uniform vec3 selectionColor; uniform vec2 cropScale; uniform vec4 cylinderClip; uniform float cylinderArc;",
+      "#include <common>\nuniform float radius; uniform float aspect; uniform vec2 cropScale; uniform vec4 cylinderClip; uniform float cylinderArc;",
     );
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <map_fragment>",
@@ -122,7 +120,6 @@ function makeCard() {
    vec2 q=abs((vMapUv-.5)*dimensions)-(dimensions*.5-r);
    float d=length(max(q,0.0))+min(max(q.x,q.y),0.0)-r;
    if(d>0.0) discard;
-   if(selected>0.5 && d>-.018) diffuseColor.rgb=selectionColor;
   `,
     );
   };
@@ -138,6 +135,7 @@ function configure(width, height, project, time, options = {}) {
         cardAspect(project, cardTexture(project, i, options.mono)),
     }),
     { cards, size, ratio, settings: s, kind } = layout;
+  focusCards(cards, options.focusSlot);
   if (width > bufferWidth || height > bufferHeight) {
     bufferWidth = Math.max(bufferWidth, width);
     bufferHeight = Math.max(bufferHeight, height);
@@ -212,11 +210,6 @@ function configure(width, height, project, time, options = {}) {
     );
     mesh.userData.uniforms.radius.value = Math.min(0.5, s.radius / 100);
     mesh.userData.uniforms.aspect.value = effectiveRatio;
-    mesh.userData.uniforms.selected.value = options.selected === c.i ? 1 : 0;
-    if (options.selectionStyle)
-      mesh.userData.uniforms.selectionColor.value.fromArray(
-        options.selectionStyle.linear,
-      );
   }
   for (let i = cards.length; i < meshes.length; i++) meshes[i].visible = false;
   // Slider edits can create new cylinder bends. Retain active geometry, bound old entries.

@@ -1,7 +1,6 @@
 import TransitionControls from "./TransitionControls.jsx";
 import { PanelHeading, AccordionHeading, SelectableCard, SegmentedControl } from "./UI.jsx";
 import Button from "./Button.jsx";
-import MediaSlotPreview from "./MediaSlotPreview.jsx";
 import MediaCount from "./MediaCount.jsx";
 import ColorField from "./ColorField.jsx";
 import { getTemplateControls, templatePanels, panelWithoutRatio, panelWithoutZoom } from "../engine/controls.js";
@@ -83,10 +82,15 @@ export default function Properties({
   onBackground,
   selected,
   onSelect,
+  // Slot of the card under the mouse on the canvas: its row lights up.
+  linkedSlot = -1,
+  // Reports the hovered row, so the canvas can fade the other cards.
+  onListSlot = () => {},
   onClose,
   notify,
 }) {
-  const [hoveredSlot, setHoveredSlot] = useState(null);
+  // A row can disappear mid-hover (panel closed); never leave cards faded.
+  useEffect(() => () => onListSlot(-1), []);
   // Image count field messages live here: the field remounts on every change.
   const [countError, setCountError] = useState("");
   const [countNote, setCountNote] = useNote();
@@ -330,13 +334,12 @@ export default function Properties({
             <React.Fragment key={i}>
               {dropGap(i)}
               <SelectableCard
-                onMouseEnter={(e) => setHoveredSlot({ index: i, anchor: e.currentTarget })}
-                onMouseLeave={() => setHoveredSlot(null)}
-                onFocus={(e) => setHoveredSlot({ index: i, anchor: e.currentTarget })}
-                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setHoveredSlot(null); }}
-                onPointerDown={() => setHoveredSlot(null)}
+                onMouseEnter={() => onListSlot(i)}
+                onMouseLeave={() => onListSlot(-1)}
+                onFocus={() => onListSlot(i)}
+                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onListSlot(-1); }}
                 selected={selected === i}
-                className={`media-slot${drag === i ? " is-dragging" : ""}`}
+                className={`media-slot${drag === i ? " is-dragging" : ""}${linkedSlot === i ? " is-linked" : ""}`}
                 onDragOver={(e) => {
                   if (e.dataTransfer.types.includes("Files"))
                     e.preventDefault();
@@ -415,7 +418,6 @@ export default function Properties({
                     label={`Delete slot ${i + 1}`}
                     disabled={project.count <= 1}
                     onClick={() => {
-                      setHoveredSlot(null);
                       change((p) => ({
                         ...p,
                         media: moveMedia(p.media, i, p.count - 1),
@@ -649,9 +651,6 @@ export default function Properties({
           Reset all template settings
         </Button>
       </div>
-      {hoveredSlot && drag === null && project.media[hoveredSlot.index]?.src && (
-        <MediaSlotPreview anchor={hoveredSlot.anchor} media={project.media[hoveredSlot.index]} onDismiss={() => setHoveredSlot(null)} />
-      )}
     </aside>
   );
 }

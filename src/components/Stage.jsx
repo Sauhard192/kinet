@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ratios } from "../engine/model.js";
 import { draw, prepareRenderer, pick } from "../engine/renderEngine.js";
 import { usesThree } from "../engine/layout3d.js";
@@ -11,6 +12,11 @@ export default function Stage({
   onSelect,
   onMove,
   onMedia,
+  // Slot hovered in the media list: fade every card that isn't showing it.
+  focusSlot = -1,
+  // Reports the slot of the card under the mouse, so its list row can light up.
+  // Hovering the canvas never fades cards.
+  onCanvasSlot = () => {},
 }) {
   const [renderError, setRenderError] = useState("");
   const [ready, setReady] = useState(false);
@@ -19,11 +25,27 @@ export default function Stage({
   // the browser never has to shrink it (which made thin lines flicker and
   // edges look jagged). Exports render separately at full size.
   const [pixels, setPixels] = useState(null);
+  // Slot-name tooltip for the card under the mouse; hidden while dragging.
+  const [tipSlot, setTipSlot] = useState(-1);
+  const [dragging, setDragging] = useState(false);
+  const tip = useRef(null),
+    mouse = useRef({ x: 0, y: 0 });
+  // Follow the mouse directly, without re-rendering on every move.
+  const placeTip = (el = tip.current) => {
+    if (!el) return;
+    const { x, y } = mouse.current;
+    el.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - el.offsetWidth - 8))}px`;
+    el.style.top = `${Math.min(y + 18, innerHeight - el.offsetHeight - 8)}px`;
+  };
   const wrap = useRef(null),
     hits = useRef([]),
     drag = useRef(null),
-    latest = useRef({ selected });
-  latest.current = { selected };
+    // Mouse position over the canvas in canvas pixels, or null when outside.
+    pointer = useRef(null),
+    // Slot of the card under the mouse, and the latest props for the draw loop.
+    canvasSlot = useRef(-1),
+    latest = useRef({ focusSlot, onCanvasSlot });
+  latest.current = { focusSlot, onCanvasSlot };
   useEffect(() => {
     let cancelled = false;
     setReady(false);
@@ -44,36 +66,40 @@ export default function Stage({
   }, [project.template]);
   useEffect(() => {
     if (!ready) return;
-    const ui = getComputedStyle(wrap.current);
-    const selectionColor = ui.getPropertyValue("--canvas-selection").trim();
-    // Resolve any CSS color syntax through the browser, then convert sRGB for Three.
-    const colorContext = document.createElement("canvas").getContext("2d");
-    colorContext.canvas.width = colorContext.canvas.height = 1;
-    colorContext.fillStyle = selectionColor;
-    colorContext.fillRect(0, 0, 1, 1);
-    const channels = colorContext.getImageData(0, 0, 1, 1).data;
-    const selectionStyle = {
-      color: selectionColor,
-      width: parseFloat(ui.getPropertyValue("--border-width-selection")),
-      linear: Array.from(channels).slice(0, 3).map((channel) => {
-        const value = channel / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      }),
-    };
     let frame;
     let lastProject,
       lastTime,
-      lastSelected,
       lastSize,
+      lastFocus,
+      lastPick,
+      lastPointer,
       lastDraw = 0;
     const tick = () => {
       const c = canvasRef.current;
+      // Cards move under a still mouse, so re-check the card under it whenever
+      // the frame or the pointer changes, not only on mouse moves.
+      const at = pointer.current;
+      if (c && at) {
+        // Each mouse event stores a fresh pointer object, so re-entering at the
+        // same spot still counts as a change.
+        const key = `${clock.current.time},${c.width}`;
+        if (at !== lastPointer || key !== lastPick || lastProject !== projectRef.current) {
+          lastPointer = at;
+          lastPick = key;
+          const slot = pick(c.width, c.height, projectRef.current, clock.current.time, at.x, at.y, hits.current);
+          if (slot !== canvasSlot.current) {
+            canvasSlot.current = slot;
+            latest.current.onCanvasSlot(slot);
+            setTipSlot(slot);
+          }
+        }
+      }
       if (
         c &&
         (lastProject !== projectRef.current ||
           lastTime !== clock.current.time ||
-          lastSelected !== latest.current.selected ||
           lastSize !== c.width + "x" + c.height ||
+          lastFocus !== latest.current.focusSlot ||
           performance.now() - lastDraw > 250)
       ) {
         try {
@@ -83,15 +109,7 @@ export default function Stage({
             c.height,
             projectRef.current,
             clock.current.time,
-            {
-              selected: latest.current.selected,
-              hitboxes: hits.current,
-              // The outline width is in CSS pixels; the canvas is in screen pixels.
-              selectionStyle: {
-                ...selectionStyle,
-                width: selectionStyle.width * (c.width / Math.max(1, c.clientWidth)),
-              },
-            },
+            { hitboxes: hits.current, focusSlot: latest.current.focusSlot },
           );
         } catch (error) {
           setRenderError(error.message);
@@ -101,8 +119,8 @@ export default function Stage({
         lastDraw = performance.now();
         lastProject = projectRef.current;
         lastTime = clock.current.time;
-        lastSelected = latest.current.selected;
         lastSize = c.width + "x" + c.height;
+        lastFocus = latest.current.focusSlot;
       }
       frame = requestAnimationFrame(tick);
     };
@@ -197,12 +215,23 @@ export default function Stage({
             e.currentTarget.setPointerCapture(e.pointerId);
           }}
           onPointerMove={(e) => {
+            // Hover only follows a mouse or pen; touch has no hover.
+            if (e.pointerType !== "touch") {
+              mouse.current = { x: e.clientX, y: e.clientY };
+              placeTip();
+              const rect = e.currentTarget.getBoundingClientRect();
+              pointer.current = {
+                x: ((e.clientX - rect.left) / rect.width) * e.currentTarget.width,
+                y: ((e.clientY - rect.top) / rect.height) * e.currentTarget.height,
+              };
+            }
             const d = drag.current;
             if (!d) return;
             const dx = e.clientX - d.clientX,
               dy = e.clientY - d.clientY;
             // A click that wobbles a pixel or two only selects a card.
             if (!d.moved && Math.hypot(dx, dy) < 3) return;
+            if (!d.moved) setDragging(true);
             d.moved = true;
             onMove(d.x + (dx / d.width) * 100, d.y + (dy / d.height) * 100, false);
           }}
@@ -210,10 +239,20 @@ export default function Stage({
             // Record the whole drag as one undo step.
             if (drag.current?.moved) onMove(null, null, true);
             drag.current = null;
+            setDragging(false);
+          }}
+          onPointerLeave={() => {
+            pointer.current = null;
+            setTipSlot(-1);
+            if (canvasSlot.current !== -1) {
+              canvasSlot.current = -1;
+              latest.current.onCanvasSlot(-1);
+            }
           }}
           onPointerCancel={() => {
             if (drag.current?.moved) onMove(null, null, true);
             drag.current = null;
+            setDragging(false);
           }}
           onKeyDown={(e) => {
             if (!e.key.startsWith("Arrow")) return;
@@ -226,6 +265,12 @@ export default function Stage({
             );
           }}
         />
+        {tipSlot >= 0 && !dragging && createPortal(
+          <div ref={(el) => { tip.current = el; placeTip(el); }} className="hover-tooltip canvas-tooltip" aria-hidden="true">
+            Slot {tipSlot + 1}
+          </div>,
+          document.body,
+        )}
       </div>
       </div>
       {!ready && (

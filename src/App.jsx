@@ -98,7 +98,6 @@ export default function App() {
     const timer = setTimeout(() => setStorageNoticeHidden(true), 10000);
     return () => clearTimeout(timer);
   }, [libraryError]);
-  const projectsMenu = useRef(null);
   const updateRecords = (rows) => { recordsRef.current = rows; setRecords(rows); };
 
   const projectRef = useRef(project);
@@ -112,6 +111,11 @@ export default function App() {
   const playingRef = useRef(playing);
   playingRef.current = playing;
   const [selected, setSelected] = useState(-1),
+    // Editor-only hover links, never saved and never part of undo:
+    // canvasSlot — slot of the card under the mouse (lights up its list row);
+    // listSlot — slot hovered in the media list (fades the other cards).
+    [canvasSlot, setCanvasSlot] = useState(-1),
+    [listSlot, setListSlot] = useState(-1),
     [panel, setPanel] = useState(null),
     [modal, setModal] = useState(null),
     [toast, setToast] = useState(""),
@@ -464,26 +468,6 @@ export default function App() {
           onClick={showProjects}
         />
         <span className="topbar-separator" aria-hidden="true" />
-        <div className="projects-dropdown">
-          <Button className="projects-button" aria-label="Projects" popoverTarget="projects-navigation" aria-haspopup="true">
-            <Icon name="folder" /><span>Projects</span><Icon name="chevron" />
-          </Button>
-          <div id="projects-navigation" ref={projectsMenu} popover="auto" className="project-nav-menu project-menu-items"
-            onToggle={(e) => {
-              if (e.newState !== "open") return;
-              const box = e.currentTarget.parentElement.getBoundingClientRect();
-              e.currentTarget.style.left = `${box.left}px`;
-              e.currentTarget.style.top = `${box.bottom + 8}px`;
-            }}
-            onClick={() => projectsMenu.current.hidePopover()}>
-            <Button disabled={libraryBusy || !libraryReady} onClick={createShowcase}><Icon name="plusSquare" />New project</Button>
-            <Button onClick={requestSaveProject}><Icon name="save" />Save project file</Button>
-            <Button onClick={() => setModal("export")}><Icon name="export" />Export video</Button>
-            <div className="project-nav-separator" role="separator" />
-            <Button onClick={showProjects}><Icon name="home" />All projects</Button>
-          </div>
-        </div>
-        <span className="topbar-separator" aria-hidden="true" />
         <div className="history-buttons">
           <IconButton
             variant="secondary" name="undo"
@@ -519,7 +503,7 @@ export default function App() {
             data-tooltip={
               saved
                 ? "Saved in this browser"
-                : "Saving, or browser storage full. Use Projects → Save project file."
+                : "Saving, or browser storage full. Use Save to keep a backup file."
             }
           >
             <i className={saved ? "" : "pending"} />
@@ -562,6 +546,8 @@ export default function App() {
           canvasRef={canvasRef}
           selected={selected}
           onSelect={setSelected}
+          focusSlot={listSlot < project.count ? listSlot : -1}
+          onCanvasSlot={setCanvasSlot}
           onMove={(x, y, commit) =>
             change(
               (p) => ({
@@ -593,6 +579,8 @@ export default function App() {
         onBackground={() => chooseMedia("background")}
         selected={selected}
         onSelect={setSelected}
+        linkedSlot={canvasSlot}
+        onListSlot={setListSlot}
         onClose={() => setPanel(null)}
         notify={notify}
       />

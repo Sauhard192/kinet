@@ -144,7 +144,7 @@ const tracePath = (ctx, points) => {
 // One slice of a bent card, drawn onto its four true corners as two affine
 // triangles. Neighbouring slices share corners, so the image runs on unbroken
 // across them. Context: translated to the card centre and rotated, pixels.
-function drawSlice(ctx, c, img, w, h, k, shadow, selection) {
+function drawSlice(ctx, c, img, w, h, k, shadow) {
   const { a0, a1, axis } = c.quad;
   const across = axis === "x" ? h : w,
     along = axis === "x" ? w : h;
@@ -210,19 +210,6 @@ function drawSlice(ctx, c, img, w, h, k, shadow, selection) {
     }
     ctx.restore();
   }
-  if (selection) {
-    // The card's long sides, plus its ends on the first and last slice.
-    ctx.beginPath();
-    ctx.moveTo(...dst[1]);
-    ctx.lineTo(...dst[2]);
-    ctx.moveTo(...dst[3]);
-    ctx.lineTo(...dst[0]);
-    if (a0 <= 0) (ctx.moveTo(...dst[0]), ctx.lineTo(...dst[1]));
-    if (a1 >= 1) (ctx.moveTo(...dst[2]), ctx.lineTo(...dst[3]));
-    if (selection.color) ctx.strokeStyle = selection.color;
-    if (selection.width) ctx.lineWidth = selection.width;
-    ctx.stroke();
-  }
 }
 function cover(ctx, img, x, y, w, h) {
   const scale = Math.max(w / img.width, h / img.height);
@@ -257,6 +244,14 @@ export function sampleCard(index, mono = false) {
   cache.set(key, canvas);
   return canvas;
 }
+// Editor hover: keep every card showing `slot` at full strength and fade the
+// rest toward the background. Exports and previews never pass a slot.
+export const FOCUS_DIM = 0.2;
+export function focusCards(cards, slot) {
+  if (!(slot >= 0)) return cards;
+  for (const card of cards) if (card.i !== slot) card.opacity *= FOCUS_DIM;
+  return cards;
+}
 export function cardTexture(project, i, mono) {
   return mono
     ? sampleCard(i, true)
@@ -268,7 +263,7 @@ export function render(
   height,
   project,
   time,
-  { mono = false, selected = -1, hitboxes = [], selectionStyle } = {},
+  { mono = false, hitboxes = [], focusSlot = -1 } = {},
 ) {
   const s = settingsAt(project, time);
   const shadow = shadowStyle(project, s, width, height);
@@ -298,6 +293,7 @@ export function render(
   const { cards } = motionLayout(project, time, {
     aspectFor: (i) => cardAspect(project, cardTexture(project, i, mono)),
   });
+  focusCards(cards, focusSlot);
   cards.sort((a, b) => a.z - b.z);
   hitboxes.length = 0;
   ctx.imageSmoothingEnabled = true;
@@ -334,7 +330,6 @@ export function render(
     ctx.translate(x, y);
     ctx.rotate(angle);
     if (c.quad) {
-      const selection = selected === c.i && (selectionStyle || {});
       if (c.group && c.opacity < 0.999) {
         if (!fading) {
           sliceLayer ??= document.createElement("canvas");
@@ -352,9 +347,9 @@ export function render(
         const g = fading.g;
         g.save();
         g.setTransform(ctx.getTransform());
-        drawSlice(g, { ...c, opacity: 1 }, img, w, h, c.scale * unit, project.shadow && shadow, selection);
+        drawSlice(g, { ...c, opacity: 1 }, img, w, h, c.scale * unit, project.shadow && shadow);
         g.restore();
-      } else drawSlice(ctx, c, img, w, h, c.scale * unit, project.shadow && shadow, selection);
+      } else drawSlice(ctx, c, img, w, h, c.scale * unit, project.shadow && shadow);
       ctx.restore();
       hitboxes.push(hitboxFor(c, x, y, w, h, angle));
       continue;
@@ -445,11 +440,6 @@ export function render(
     if (c.shade < 1) {
       ctx.fillStyle = `rgba(0,0,0,${1 - c.shade})`;
       ctx.fillRect(-w / 2, -h / 2, w, h);
-    }
-    if (selected === c.i) {
-      if (selectionStyle) ctx.strokeStyle = selectionStyle.color;
-      if (selectionStyle) ctx.lineWidth = selectionStyle.width;
-      ctx.strokeRect(-w / 2, -h / 2, w, h);
     }
     ctx.restore();
     hitboxes.push(hitboxFor(c, x, y, w, h, angle));

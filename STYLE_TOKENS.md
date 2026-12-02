@@ -32,7 +32,7 @@ Typography classes define family, size, weight, line height and tracking togethe
 
 ## Runtime values and exceptions
 
-Slider `--control-fill` belongs to the component and is set from live state. Canvas selection has a single CSS color; the renderer derives its linear RGB value from the browser-resolved color. Artwork palettes, geometry, responsive breakpoints, aspect ratios, intrinsic text widths, drag pointer coordinates and animation content are not UI theme tokens.
+Slider `--control-fill` belongs to the component and is set from live state. Selected cards on the canvas are not outlined, so the canvas has no selection colour. Artwork palettes, geometry, responsive breakpoints, aspect ratios, intrinsic text widths, drag pointer coordinates and animation content are not UI theme tokens.
 
 ## Maintenance
 

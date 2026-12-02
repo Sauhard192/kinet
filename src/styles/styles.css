@@ -186,14 +186,6 @@ h3 {
   border-radius: var(--radius-control);
   margin-left: var(--space-0-50);
 }
-.projects-button {
-  font-size: var(--text-label-size);
-  border-radius: var(--radius-button);
-  border-left: var(--border-width-default) solid var(--border-default);
-  border-right: 0;
-  padding: var(--control-padding-block) var(--space-3);
-  color: var(--text-primary);
-}
 .history-buttons {
   display: flex;
   gap: var(--space-2);
@@ -519,7 +511,9 @@ h3 {
   border-radius: var(--radius-control);
   border-color: var(--border-default);
 }
-.media-slot:hover {
+/* is-linked: the card for this slot is under the pointer on the canvas. */
+.media-slot:hover,
+.media-slot.is-linked {
   background: var(--surface-hover-subtle);
   border-color: var(--border-hover);
 }
@@ -977,9 +971,6 @@ kbd {
   .brand > span {
     font-size: var(--text-display-compact-size);
   }
-  .projects-button {
-    padding: var(--space-2) var(--space-2-50);
-  }
   .history-buttons {
     gap: var(--space-0);
   }
@@ -1058,13 +1049,6 @@ kbd {
   }
   .canvas-wrap {
     max-height: 100%;
-  }
-  .topbar .projects-button {
-    border: 0;
-    padding: var(--space-1);
-  }
-  .topbar .projects-button span {
-    display: none;
   }
 
 
@@ -1875,9 +1859,6 @@ kbd {
 .project-menu-items { width: max-content; display: grid; padding: var(--space-2); border: var(--border-width-default) solid var(--border-default); border-radius: var(--radius-control); background: var(--surface-panel); box-shadow: var(--shadow-canvas); }
 .project-menu-items > .ui-button { width: auto; justify-content: flex-start; white-space: nowrap; font-weight: var(--font-weight-regular); }
 .project-card-menu .project-menu-items { position: absolute; z-index: var(--z-index-raised); right: 0; top: 100%; min-width: max-content; }
-.project-nav-separator { border-top: var(--border-width-default) solid var(--border-default); margin-block: var(--space-2); }
-.project-nav-menu:not(:popover-open) { display: none; }
-.project-nav-menu { position: fixed; inset: 64px auto auto 24px; margin: 0; }
 .projects-empty { padding: var(--space-16) var(--space-4); text-align: center; color: var(--text-secondary); }
 .projects-empty h2 { color: var(--text-primary); font-size: var(--text-heading-size); }
 .projects-empty .ui-button { margin-top: var(--space-6); padding-right: calc(var(--control-padding-inline) + var(--space-1)); }
@@ -1977,23 +1958,6 @@ kbd {
   .editor-storage-notice > .icon-button .ui-icon { transition: none; }
 }
 
-.media-slot-preview {
-  position: fixed;
-  z-index: var(--z-index-toast);
-  pointer-events: none;
-  padding: var(--space-2);
-  background: color-mix(in srgb, var(--surface-preview) 80%, transparent);
-  border: 0;
-  border-radius: var(--radius-control);
-  box-shadow: var(--shadow-canvas);
-}
-.media-slot-preview img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  border-radius: var(--radius-small);
-}
 
 .hover-tooltip {
   position: fixed;
@@ -2012,6 +1976,11 @@ kbd {
   overflow-wrap: anywhere;
   box-shadow: var(--shadow-control), var(--shadow-toast);
   pointer-events: none;
+}
+/* Slot name for the card under the mouse on the canvas; follows the pointer. */
+.canvas-tooltip {
+  z-index: var(--z-index-toast);
+  white-space: nowrap;
 }
 
 .transition-controls, .transition-effect-content {
