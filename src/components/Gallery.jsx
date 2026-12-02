@@ -48,7 +48,7 @@ export default function Gallery({ current, onSelect, onClose, onOpenSearch }) {
             <IconButton name="close" label="Clear search" className="search-clear"
               iconSize="var(--icon-size-small)" onClick={() => setQuery("")} />
           ) : (
-            <Button className="search-shortcut" aria-label="Open template search (⌘K)"
+            <Button className="search-shortcut keyboard-only" aria-label="Open template search (⌘K)"
               title="Open template search" onClick={onOpenSearch}><kbd>⌘K</kbd></Button>
           )}
         </label>

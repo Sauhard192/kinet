@@ -489,7 +489,11 @@ export default function App() {
           onChange={(e) =>
             change((p) => ({ ...p, name: e.target.value }), false)
           }
-          onBlur={() => change((p) => ({ ...p, name: p.name?.trim() || "Untitled showcase" }))}
+          onBlur={(e) => {
+            // Scroll back to the start so a long name shows its "…" ending.
+            e.currentTarget.scrollLeft = 0;
+            change((p) => ({ ...p, name: p.name?.trim() || "Untitled showcase" }));
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) {
               e.preventDefault();
@@ -517,12 +521,13 @@ export default function App() {
             <Icon name="save" /><span>Save</span>
           </Button>
           <Button variant="primary" className="export-button"
+            aria-label="Export"
             title="Export (⌘E)"
             onClick={() => {
               setModal("export");
             }}
           >
-            <Icon name="export" /> Export
+            <Icon name="export" /><span>Export</span>
           </Button>
           <IconButton
             name="help"
@@ -587,9 +592,10 @@ export default function App() {
       <nav className="mobile-nav">
         <Button
           className={panel === "templates" ? "active" : ""}
+          aria-pressed={panel === "templates"}
           onClick={() => setPanel(panel === "templates" ? null : "templates")}
         >
-          <Icon name="grid" />
+          <Icon name={panel === "templates" ? "gridFilled" : "grid"} />
           Templates
         </Button>
         <div className="mobile-history">
@@ -608,9 +614,10 @@ export default function App() {
         </div>
         <Button
           className={panel === "properties" ? "active" : ""}
+          aria-pressed={panel === "properties"}
           onClick={() => setPanel(panel === "properties" ? null : "properties")}
         >
-          <Icon name="sliders" />
+          <Icon name={panel === "properties" ? "slidersFilled" : "sliders"} />
           Properties
         </Button>
       </nav>
@@ -714,19 +721,19 @@ export default function App() {
             and appearance.
           </p>
           <div className="help-list">
-            <p>
+            <p className="keyboard-only">
               <kbd>Space</kbd>
               <span>Play or pause the animation</span>
             </p>
-            <p>
+            <p className="keyboard-only">
               <kbd>⌘ / Ctrl Z</kbd>
               <span>Undo · add Shift to redo</span>
             </p>
-            <p>
+            <p className="keyboard-only">
               <kbd>⌘ / Ctrl K</kbd>
               <span>Search templates · or press /</span>
             </p>
-            <p>
+            <p className="keyboard-only">
               <kbd>⌘ / Ctrl E</kbd>
               <span>Export video</span>
             </p>
@@ -734,7 +741,7 @@ export default function App() {
               <kbd>Drag</kbd>
               <span>Move the composition on the canvas</span>
             </p>
-            <p>
+            <p className="keyboard-only">
               <kbd>Arrow keys</kbd>
               <span>Nudge the composition when the canvas is focused</span>
             </p>

@@ -208,6 +208,10 @@ h3 {
   padding: var(--control-padding-block) var(--control-padding-inline);
   max-width: 280px;
   font-weight: var(--font-weight-medium);
+  /* Long names end in "…" until the field is focused for editing. */
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .project-name:hover,
 .project-name:focus {
@@ -1006,7 +1010,9 @@ kbd {
   .editor:is(.show-templates, .show-properties) .mobile-nav {
     grid-row: 4;
   }
-  .panel-heading .panel-close { display: inline-flex; }
+  /* The bottom bar opens and closes these panels, so they need no header. */
+  .gallery > .panel-heading,
+  .properties > .panel-heading { display: none; }
   .show-templates .gallery,
   .show-properties .properties {
     display: block;
@@ -1026,8 +1032,10 @@ kbd {
     font-size: var(--text-label-size);
     padding: 0 var(--space-2-50);
   }
+  /* The open panel's button: filled icon (set in App.jsx) and bold label. */
   .mobile-nav > button.active {
     color: var(--text-selected);
+    font-weight: var(--font-weight-semibold);
   }
   .mobile-history {
     display: flex;
@@ -1066,10 +1074,16 @@ kbd {
     grid-row: 2;
   }
 }
-@media (max-width: 480px) {
+/* Phone top bar, up to just below tablet width: above this the centred name
+   would run into the Save and Export buttons. */
+@media (max-width: 767px) {
   .topbar {
     gap: var(--space-2);
     padding: 0 var(--space-2-50);
+  }
+  /* No vertical dividers on phones: the space goes to the controls. */
+  .topbar-separator {
+    display: none;
   }
   .brand > span {
     font-size: var(--text-display-compact-size);
@@ -1079,8 +1093,10 @@ kbd {
     font-size: var(--text-label-size);
     position: static;
     transform: none;
-    flex: 1;
-    width: 0;
+    /* A fixed 120px on phones; it only gives way on very narrow phones so the
+       Save and Export buttons always stay on screen. */
+    flex: 0 1 120px;
+    width: 120px;
     min-width: 0;
     max-width: none;
     text-align: left;
@@ -1100,10 +1116,17 @@ kbd {
   .save-button > span:not(.ui-icon) {
     display: none;
   }
+  /* Icon-only on phones, like Save, to leave the name its 120px. */
   .export-button {
-    padding: calc(var(--space-2) + var(--border-width-default)) calc(var(--space-3) + var(--border-width-default));
-    font-size: var(--text-label-size);
+    padding: var(--space-2);
+    min-width: var(--control-height-touch);
+    align-self: stretch;
   }
+  .export-button > span:not(.ui-icon) {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
   .stage-area {
     padding: var(--space-3) var(--space-4);
   }
@@ -1869,9 +1892,29 @@ kbd {
   .projects-page-topbar { min-height: 60px; }
   .projects-page-content { padding: var(--space-4) var(--space-5) var(--space-12); }
   .projects-grid { grid-template-columns: minmax(0, 1fr); }
-  .projects-page-heading { align-items: flex-start; }
-  .projects-page-actions { width: 100%; }
-  .projects-page-actions > .ui-button { flex: 1; }
+  /* Both actions float at the bottom right: Import stacked above the
+     slightly larger New project. */
+  .projects-page-content { padding-bottom: calc(var(--space-16) * 3); }
+  .projects-page-actions {
+    position: fixed;
+    right: var(--space-5);
+    bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+    z-index: var(--z-index-raised);
+    flex-direction: column;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+  }
+  .projects-page-actions > .ui-button {
+    border-radius: 999px;
+    min-height: var(--control-height-touch);
+    padding-inline: var(--space-4) var(--space-5);
+    box-shadow: var(--shadow-toast);
+  }
+  .projects-page .projects-page-actions > .ui-button.projects-new {
+    min-height: calc(var(--control-height-touch) + var(--space-2));
+    padding-inline: var(--space-5) var(--space-6);
+    font-size: var(--text-title-size);
+  }
   .project-card-menu summary { min-width: var(--control-height-touch); min-height: var(--control-height-touch); }
 }
 
@@ -2248,3 +2291,9 @@ dialog.template-search-dialog:not([open]) { display: none; }
   color: var(--text-secondary);
 }
 .template-search-footer span { display: inline-flex; align-items: center; gap: var(--space-1); }
+
+/* Keyboard shortcut hints are hidden in the mobile UI: on phone-width
+   windows and on touch-only devices, which have no keyboard to use them. */
+@media (max-width: 640px), (hover: none) and (pointer: coarse) {
+  .keyboard-only { display: none !important; }
+}

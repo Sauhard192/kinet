@@ -91,8 +91,8 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
       <div className="projects-page-heading">
         <h1>Projects <span>{records.length}</span></h1>
         <div className="projects-page-actions">
-          <Button variant="secondary" size="lg" disabled={busy} onClick={onImport}><Icon name="folder" />Import project</Button>
-          <Button variant="primary" size="lg" disabled={busy} onClick={onNew}><Icon name="plus" />New project</Button>
+          <Button className="projects-import" variant="secondary" size="lg" disabled={busy} onClick={onImport}><Icon name="folder" />Import project</Button>
+          <Button className="projects-new" variant="primary" size="lg" disabled={busy} onClick={onNew}><Icon name="plus" />New project</Button>
         </div>
       </div>
       <div className="projects-storage">

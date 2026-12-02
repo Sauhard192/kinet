@@ -115,7 +115,7 @@ export default function TemplateSearch({ current, recent, onSelect, onClose }) {
             onKeyDown={onKeyDown}
           />
         </div>
-        <kbd>esc</kbd>
+        <kbd className="keyboard-only">esc</kbd>
       </div>
       <ul id="template-search-results" role="listbox" aria-label="Templates" className="template-search-results">
         {sections.map((section) => (
@@ -134,7 +134,7 @@ export default function TemplateSearch({ current, recent, onSelect, onClose }) {
           <li role="presentation" className="template-search-empty">No templates match “{query.trim()}”</li>
         )}
       </ul>
-      <div className="template-search-footer" aria-hidden="true">
+      <div className="template-search-footer keyboard-only" aria-hidden="true">
         <span><kbd>↑</kbd><kbd>↓</kbd> Move</span>
         <span><kbd>↵</kbd> Apply</span>
         <span><kbd>tab</kbd> Complete</span>
