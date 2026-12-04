@@ -237,8 +237,21 @@ h3 {
   border-radius: var(--radius-round);
   background: var(--feedback-success);
 }
-.save-state .pending {
-  background: var(--feedback-warning);
+.save-state--saving i {
+  background: var(--text-secondary);
+  animation: save-pulse 1s ease-in-out infinite alternate;
+}
+.save-state--error {
+  color: var(--feedback-danger);
+}
+.save-state--error i {
+  background: var(--feedback-danger);
+}
+@keyframes save-pulse {
+  to { opacity: 0.35; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .save-state--saving i { animation: none; }
 }
 .save-button,
 .export-button {
@@ -751,11 +764,17 @@ h3 {
 .property-control {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--control-row-gap);
+  /* Tight rows so the label, value and slider read as one control,
+     with a little more room between separate controls. */
+  gap: var(--space-0-50) var(--space-3);
+  margin-bottom: calc(var(--control-row-gap) + var(--space-2));
 }
+.property-control > .control-value { grid-column: 2; grid-row: 1; }
+/* margin: 0 here outranks the global input[type="range"] top margin. */
+.property-control > .control-slider { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+.property-control--unlabelled > .control-slider { grid-column: 1; grid-row: 1; }
 .property-control:last-child {
   margin-bottom: 0;
 }
@@ -944,6 +963,9 @@ kbd {
 .toast :is(svg, .ui-icon) {
   color: var(--feedback-success);
   flex-shrink: 0;
+}
+.toast--error :is(svg, .ui-icon) {
+  color: var(--feedback-danger);
 }
 @media (min-width: 1700px) {
   .editor {
@@ -1181,20 +1203,27 @@ kbd {
 
 /* Compact numeric editing uses the existing property panel tokens. */
 .control-number {
-  width: 66px;
+  appearance: textfield;
+  width: 100%;
   min-width: 0;
-  padding: var(--space-1) var(--space-1);
-  border: 0; /* Preserve the previously borderless numeric field. */
-  border-radius: var(--radius-small);
-  background: var(--surface-control);
-  color: var(--text-primary);
+  min-height: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }
+.control-number::-webkit-inner-spin-button,
+.control-number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.control-number:focus,
 .control-number:focus-visible {
-  outline: var(--border-width-focus) solid var(--border-focus);
-  outline-offset: calc(-1 * var(--space-0-25));
+  outline: 0;
 }
 .control-hint {
   grid-column: 1/-1;
@@ -1204,12 +1233,9 @@ kbd {
 /* Messages sit directly under the input box (the control column), starting
    at its left edge and wrapping within it. */
 .property-control > .control-hint {
-  grid-column: 2;
-  margin-top: calc(-1 * var(--space-2));
+  grid-column: 1 / -1;
+  margin-top: 0;
   text-align: left;
-}
-.property-control--unlabelled > .control-hint {
-  grid-column: 1;
 }
 /* Red only for real errors; notes and hints stay neutral. */
 .control-hint--error {
@@ -1424,97 +1450,119 @@ kbd {
   padding: var(--panel-heading-padding);
 }
 
-.filled-control {
-  --control-fill: 0%; /* Runtime value, not a design token. */
-  position: relative;
-  height: var(--control-height-default);
-  border-radius: var(--radius-control);
-  background: var(--surface-control);
-  isolation: isolate;
-}
-.filled-control::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  width: var(--control-fill);
-  border-radius: inherit;
-  background: var(--action-primary);
-  pointer-events: none;
-}
-.filled-control input[type="range"] {
+/* Property slider: label and value box on one row, a slim filled track below.
+   The track and thumb are fills only (no borders). --control-progress (0–1)
+   is set from live state; the fill ends at the thumb's centre. */
+.control-slider {
+  --thumb-size: 14px;
+  --track-height: 4px;
+  --track-fill: linear-gradient(
+    to right,
+    var(--action-primary) 0 calc(var(--thumb-size) / 2 + (100% - var(--thumb-size)) * var(--control-progress, 0)),
+    var(--surface-hover) 0
+  );
   appearance: none;
+  display: block;
+  width: 100%;
+  height: var(--thumb-size);
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.control-slider::-webkit-slider-runnable-track {
+  height: var(--track-height);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--track-fill);
+}
+.control-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  margin-top: calc((var(--track-height) - var(--thumb-size)) / 2);
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--action-primary);
+  transition: transform var(--duration-hover) var(--ease-standard);
+}
+.control-slider::-moz-range-track {
+  height: var(--track-height);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+}
+.control-slider::-moz-range-progress {
+  height: var(--track-height);
+  border-radius: var(--radius-pill);
+  background: var(--action-primary);
+}
+.control-slider::-moz-range-thumb {
+  width: var(--thumb-size);
+  height: var(--thumb-size);
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--action-primary);
+}
+.control-slider:hover::-webkit-slider-thumb,
+.control-slider:active::-webkit-slider-thumb { transform: scale(1.15); }
+.control-slider:focus-visible { outline: 0; }
+/* Keyboard focus rings the thumb, not the whole slider. */
+.control-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 var(--border-width-focus) var(--surface-panel), 0 0 0 calc(var(--border-width-focus) * 2) var(--border-focus);
+}
+.control-slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 var(--border-width-focus) var(--surface-panel), 0 0 0 calc(var(--border-width-focus) * 2) var(--border-focus);
+}
+/* Editable value: a small filled box with the unit inside. */
+.control-value {
+  display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
+  align-items: center;
+  justify-self: end;
+  height: var(--control-height-small);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--surface-control);
+  color: var(--text-primary);
+  font-size: var(--text-label-size);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+.control-value:hover { background: var(--surface-hover); }
+.control-value.is-editing {
+  background: var(--surface-panel);
+  box-shadow: inset 0 0 0 var(--border-width-focus) var(--border-focus);
+}
+.control-value.is-invalid {
+  box-shadow: inset 0 0 0 var(--border-width-default) var(--feedback-danger);
+}
+.control-value .control-unit {
+  color: var(--text-secondary);
+}
+/* The hidden copy of the text sets the width; the input sits exactly over it. */
+.control-field {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 100%;
+}
+.control-measure {
+  visibility: hidden;
+  white-space: pre;
+  padding-right: 1px; /* room for the caret */
+}
+/* Scoped under .control-field so it outranks the global input[type="number"]
+   width and padding, which would otherwise crop the value. */
+.control-field > .control-number {
   position: absolute;
   inset: 0;
-  margin: 0;
   width: 100%;
   height: 100%;
-  background: transparent;
-  border: 0;
-  border-radius: inherit;
-  cursor: ew-resize;
-}
-.filled-control input[type="range"]::-webkit-slider-thumb {
-  appearance: none;
-  width: 1px;
-  height: var(--control-height-default);
-  background: transparent;
-  border: 0;
-}
-.filled-control input[type="range"]::-moz-range-thumb {
-  width: 1px;
-  height: var(--control-height-default);
-  background: transparent;
-  border: 0;
-}
-.filled-control input[type="range"]::-moz-range-track {
-  background: transparent;
-  border: 0;
-}
-.filled-control:has(:focus-visible) {
-  outline: var(--border-width-focus) solid var(--border-focus);
-  outline-offset: var(--space-0-50);
-}
-.filled-control input[type="range"]:focus-visible {
-  outline: 0;
-}
-.filled-value {
-  position: absolute;
-  right: var(--space-2);
-  top: 0;
-  height: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  pointer-events: none;
-  mix-blend-mode: difference;
-  color: var(--text-inverse);
-}
-.filled-value input[type="number"] {
-  appearance: textfield;
-  width: 54px;
   min-height: 0;
-  height: 100%;
   padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  font: var(--text-label-size);
-  font-weight: var(--font-weight-regular);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  pointer-events: auto;
-}
-.filled-value input::-webkit-inner-spin-button,
-.filled-value input::-webkit-outer-spin-button {
-  appearance: none;
-  margin: 0;
-}
-.filled-value input:focus-visible {
-  outline: 0;
-}
-.filled-value span {
-  font-size: var(--text-caption-size);
+  font: inherit;
+  letter-spacing: inherit;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1525,15 +1573,8 @@ kbd {
 
 
 /* Pointer interaction stays quiet; keyboard navigation retains a focus ring. */
-:root[data-focus-input="pointer"] :is(button, input, select, canvas):focus,
-:root[data-focus-input="pointer"] .filled-control:focus-within:not(.is-editing) {
+:root[data-focus-input="pointer"] :is(button, input, select, canvas):focus {
   outline: none;
-}
-
-/* Numeric editing uses the keyboard ring, regardless of how focus arrived. */
-:root .filled-control.is-editing {
-  outline: var(--border-width-focus) solid var(--border-focus);
-  outline-offset: var(--space-0-50);
 }
 
 /* 4. Shared component contracts. Layout/content rules above remain local. */
@@ -1571,7 +1612,7 @@ kbd {
   .icon-button, .panel-close, .drag-handle, .remove-media {
     min-width: var(--control-height-touch);
   }
-  .filled-value input[type="number"] { font-size: var(--text-input-mobile-size); }
+  .control-value { font-size: var(--text-input-mobile-size); height: var(--control-height-comfortable); }
 }
 
 /* Segmented controls use a raised white selection without a visible border. */

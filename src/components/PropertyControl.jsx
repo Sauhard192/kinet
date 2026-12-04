@@ -67,81 +67,85 @@ export default function PropertyControl({ control, name, value, setting, hideLab
     setNote(typed.note || "");
     return true;
   };
+  // Shown at the slider's precision (e.g. 33 rather than 33.36701296923175);
+  // while typing, the draft is shown exactly as typed.
+  const shown = draft ?? formatValue(value, step);
   const selectOnPointerUp = useRef(false);
   const hint = `control-hint-${name}`;
   return (
     <Field className={`property-control${hideLabel ? " property-control--unlabelled" : ""}`} hideLabel={hideLabel} label={label} controlId={`setting-${name}`}>
-      <div
-        className={`filled-control${editing ? " is-editing" : ""}`}
-        style={{ "--control-fill": `${progress}%` }}
-      >
+      <div className={`control-value${editing ? " is-editing" : ""}${error ? " is-invalid" : ""}`}>
+        <span className="control-field">
+        {/* An invisible copy of the text sizes the field, so the whole value always shows. */}
+        <span className="control-measure" aria-hidden="true">{shown || "0"}</span>
         <input
-          id={`setting-${name}`}
-          name={name}
-          type="range"
-          min={min}
-          max={max}
-          step={step}
-          value={Math.max(min, Math.min(max, value))}
+          className="control-number"
+          name={`${name}-value`}
+          type="number"
+          aria-label={`${label} value`}
           aria-describedby={hint}
-          aria-valuetext={`${value}${unit}${outside ? `; outside recommended range ${min} to ${max}` : ""}`}
-          onChange={(e) => {
-            setDraft(null);
-            setNote("");
-            setting(name, +e.target.value, false);
+          aria-invalid={!!error}
+          min={hardMin}
+          max={hardMax}
+          step={step}
+          value={shown}
+          onFocus={(e) => {
+            setEditing(true);
+            e.currentTarget.select();
           }}
-          onPointerUp={() => setting(name, null, true)}
-          onKeyUp={() => setting(name, null, true)}
-        />
-        <div className="filled-value">
-          <input
-            className="control-number"
-            name={`${name}-value`}
-            type="number"
-            aria-label={`${label} value`}
-            aria-describedby={hint}
-            aria-invalid={!!error}
-            min={hardMin}
-            max={hardMax}
-            step={step}
-            value={draft ?? value}
-            onFocus={(e) => {
-              setEditing(true);
-              e.currentTarget.select();
-            }}
-            onPointerDown={(e) => {
-              setEditing(true);
-              selectOnPointerUp.current = document.activeElement !== e.currentTarget;
-            }}
-            onPointerUp={(e) => {
-              if (selectOnPointerUp.current) e.currentTarget.select();
-              selectOnPointerUp.current = false;
-            }}
-            onPointerCancel={() => { selectOnPointerUp.current = false; }}
-            onChange={(e) => {
-              setEditing(true);
-              setDraft(e.target.value);
-              setNote("");
-            }}
-            onBlur={() => {
-              commit(true);
+          onPointerDown={(e) => {
+            setEditing(true);
+            selectOnPointerUp.current = document.activeElement !== e.currentTarget;
+          }}
+          onPointerUp={(e) => {
+            if (selectOnPointerUp.current) e.currentTarget.select();
+            selectOnPointerUp.current = false;
+          }}
+          onPointerCancel={() => { selectOnPointerUp.current = false; }}
+          onChange={(e) => {
+            setEditing(true);
+            setDraft(e.target.value);
+            setNote("");
+          }}
+          onBlur={() => {
+            commit(true);
+            setEditing(false);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (commit(false)) setEditing(false);
+            }
+            if (e.key === "Escape") {
+              e.preventDefault();
+              setDraft(null);
               setEditing(false);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                if (commit(false)) setEditing(false);
-              }
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setDraft(null);
-                setEditing(false);
-              }
-            }}
-          />
-          <span>{unit}</span>
-        </div>
+            }
+          }}
+        />
+        </span>
+        {unit && <span className="control-unit" aria-hidden="true">{unit}</span>}
       </div>
+      <input
+        id={`setting-${name}`}
+        className="control-slider"
+        name={name}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        style={{ "--control-progress": progress / 100 }}
+        value={Math.max(min, Math.min(max, value))}
+        aria-describedby={hint}
+        aria-valuetext={`${value}${unit}${outside ? `; outside recommended range ${min} to ${max}` : ""}`}
+        onChange={(e) => {
+          setDraft(null);
+          setNote("");
+          setting(name, +e.target.value, false);
+        }}
+        onPointerUp={() => setting(name, null, true)}
+        onKeyUp={() => setting(name, null, true)}
+      />
       <div
         id={hint}
         className={error ? "control-hint control-hint--error text-helper" : note ? "control-hint text-helper" : "sr-only"}

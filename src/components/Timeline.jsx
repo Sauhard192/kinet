@@ -6,6 +6,7 @@ export default function Timeline({
   playing,
   setPlaying,
   seek,
+  onRestart,
 }) {
   const seekRef = useRef(null),
     label = useRef(null);
@@ -30,7 +31,7 @@ export default function Timeline({
           label={playing ? "Pause (Space)" : "Play (Space)"}
           onClick={() => setPlaying(!playing)}
         />
-        <IconButton variant="secondary" name="restart" label="Restart" onClick={() => seek(0)} />
+        <IconButton variant="secondary" name="restart" label="Restart" onClick={onRestart} />
         <input
           ref={seekRef}
           aria-label="Playback position"

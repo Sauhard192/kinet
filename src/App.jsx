@@ -126,8 +126,9 @@ export default function App() {
     importRef = useRef(null),
     uploadTarget = useRef(0),
     toastTimer = useRef(null);
-  const notify = (message) => {
-    setToast(message);
+  // tone: "success" (default) or "error"; errors get a warning icon and role="alert".
+  const notify = (message, tone = "success") => {
+    setToast({ message, tone });
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 3500);
   };
@@ -138,7 +139,7 @@ export default function App() {
     const used = recordsRef.current.reduce((sum, row) => sum + (row.id === currentId.current ? 0 : row.bytes), 0);
     if (used + projectBytes(next) > PROJECT_STORAGE_LIMIT) {
       const message = "Not enough storage. Delete a project or use fewer images.";
-      setLibraryError(message); notify(message); return false;
+      setLibraryError(message); notify(message, "error"); return false;
     }
     projectRef.current = next;
     setProject(next);
@@ -158,8 +159,8 @@ export default function App() {
   };
   const selectTemplate = (name) => {
     change((p) => switchTemplate(p, name));
+    // Start the new template from 0 but keep the current play/pause state.
     clock.current.time = 0;
-    setPlaying(true);
     setSelected(-1);
     setRecentTemplates((list) => {
       const next = [name, ...list.filter((n) => n !== name)].slice(0, 5);
@@ -286,7 +287,7 @@ export default function App() {
     if (libraryBusy) return;
     setLibraryBusy(true); setLibraryError("");
     try { await action(); }
-    catch (err) { setLibraryError(err.message); notify(err.message); }
+    catch (err) { setLibraryError(err.message); notify(err.message, "error"); }
     finally { setLibraryBusy(false); }
   };
   const showProjects = () => libraryAction(async () => {
@@ -333,7 +334,7 @@ export default function App() {
       notify(destination ? "Project file saved" : "Project download started");
       return true;
     } catch (error) {
-      if (error.name !== "AbortError") notify(`Could not save project file: ${error.message}`);
+      if (error.name !== "AbortError") notify(`Could not save project file: ${error.message}`, "error");
       return false;
     } finally { savingFile.current = false; }
   };
@@ -364,6 +365,11 @@ export default function App() {
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
         e.preventDefault();
         setModal("template-search");
+        return;
+      }
+      if (e.key === "?" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        setModal("help");
         return;
       }
       if (e.code === "Space") {
@@ -404,7 +410,7 @@ export default function App() {
         progress:(current,total)=> { if (!cancelled()) setUpload({stage:"processing",current,total}); },
       });
       if (cancelled() || !result) {
-        if (uploadRun.current === token) { setUpload(null); notify("Upload cancelled because the project changed. Please try again."); }
+        if (uploadRun.current === token) { setUpload(null); notify("Upload cancelled because the project changed. Please try again.", "error"); }
         return;
       }
       const { media, failures, skipped, total } = result;
@@ -419,14 +425,14 @@ export default function App() {
       // A batch that would overflow storage is rejected as a whole.
       setUpload({stage:"result", total, uploaded:stored ? media.length : 0, replaced:stored ? replaced : 0, replace, failures, skipped});
     } catch (error) {
-      if (uploadRun.current === token) { setUpload(null); notify(error.message); }
+      if (uploadRun.current === token) { setUpload(null); notify(error.message, "error"); }
     } finally { if (uploadRun.current === token) uploadRun.current=null; }
   };
   const readFiles = (files, target, base = projectRef.current) => {
     if (uploadRun.current || upload?.stage === "choice") return;
     const list=Array.from(files);
     if (!list.length) return;
-    if (base !== projectRef.current) { notify("The project changed. Please select your images again."); return; }
+    if (base !== projectRef.current) { notify("The project changed. Please select your images again.", "error"); return; }
     const request={files:list,target,base};
     if (target === "bulk" && base.media.some(Boolean)) setUpload({stage:"choice",request});
     else runUpload(request);
@@ -445,6 +451,9 @@ export default function App() {
     setModal("save-project");
   };
   const saveProject = () => downloadProject(projectRef.current);
+  // Unsaved only means "not saved yet" while autosave is pending; with a
+  // library error it means the save failed.
+  const saveStatus = saved ? "saved" : libraryError ? "error" : "saving";
   return (
     <div className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}`}>
       <HoverTooltip />
@@ -503,15 +512,17 @@ export default function App() {
         />
         <div className="header-actions">
           <span
-            className="save-state"
+            className={`save-state save-state--${saveStatus}`}
             data-tooltip={
-              saved
+              saveStatus === "saved"
                 ? "Saved in this browser"
-                : "Saving, or browser storage full. Use Save to keep a backup file."
+                : saveStatus === "saving"
+                  ? "Saving your changes in this browser"
+                  : "Changes couldn’t be saved in this browser. Use Save to download a backup file."
             }
           >
-            <i className={saved ? "" : "pending"} />
-            {saved ? "Saved locally" : "Unsaved"}
+            <i />
+            {saveStatus === "saved" ? "Saved locally" : saveStatus === "saving" ? "Saving…" : "Couldn’t save"}
           </span>
           <Button variant="secondary" className="save-button"
             aria-label="Save project file"
@@ -531,7 +542,7 @@ export default function App() {
           </Button>
           <IconButton
             name="help"
-            label="Editor help"
+            label="Editor help (?)"
             onClick={() => setModal("help")}
           />
         </div>
@@ -549,7 +560,6 @@ export default function App() {
           projectRef={projectRef}
           clock={clock}
           canvasRef={canvasRef}
-          selected={selected}
           onSelect={setSelected}
           focusSlot={listSlot < project.count ? listSlot : -1}
           onCanvasSlot={setCanvasSlot}
@@ -574,6 +584,7 @@ export default function App() {
           playing={playing}
           setPlaying={setPlaying}
           seek={seek}
+          onRestart={() => { clock.current.time = 0; }}
         />
       </main>
       <Properties
@@ -737,17 +748,25 @@ export default function App() {
               <kbd>⌘ / Ctrl E</kbd>
               <span>Export video</span>
             </p>
+            <p className="keyboard-only">
+              <kbd>⌘ / Ctrl S</kbd>
+              <span>Save a project file</span>
+            </p>
             <p>
               <kbd>Drag</kbd>
               <span>Move the composition on the canvas</span>
             </p>
             <p className="keyboard-only">
               <kbd>Arrow keys</kbd>
-              <span>Nudge the composition when the canvas is focused</span>
+              <span>Nudge the composition when the canvas is focused · add Shift for bigger steps</span>
             </p>
             <p>
               <kbd>Double-click</kbd>
-              <span>Replace a selected card’s image</span>
+              <span>Replace a card’s image</span>
+            </p>
+            <p className="keyboard-only">
+              <kbd>?</kbd>
+              <span>Show this help</span>
             </p>
           </div>
           <p className="modal-description">
@@ -757,9 +776,9 @@ export default function App() {
         </Modal>
       )}
       {toast && (
-        <div className="toast" role="status">
-          <Icon name="check" />
-          {toast}
+        <div className={`toast toast--${toast.tone}`} role={toast.tone === "error" ? "alert" : "status"}>
+          <Icon name={toast.tone === "error" ? "alert" : "check"} />
+          {toast.message}
         </div>
       )}
     </div>

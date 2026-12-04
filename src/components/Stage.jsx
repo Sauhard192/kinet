@@ -8,7 +8,6 @@ export default function Stage({
   projectRef,
   clock,
   canvasRef,
-  selected,
   onSelect,
   onMove,
   onMedia,
@@ -44,8 +43,25 @@ export default function Stage({
     pointer = useRef(null),
     // Slot of the card under the mouse, and the latest props for the draw loop.
     canvasSlot = useRef(-1),
+    // Pending arrow-key nudge: a burst of nudges is committed as one undo step.
+    nudge = useRef(null),
     latest = useRef({ focusSlot, onCanvasSlot });
   latest.current = { focusSlot, onCanvasSlot };
+  // Canvas pixel position of a pointer event.
+  const canvasPoint = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * e.currentTarget.width,
+      y: ((e.clientY - rect.top) / rect.height) * e.currentTarget.height,
+    };
+  };
+  const commitNudge = () => {
+    if (!nudge.current) return;
+    clearTimeout(nudge.current);
+    nudge.current = null;
+    onMove(null, null, true);
+  };
+  useEffect(() => () => clearTimeout(nudge.current), []);
   useEffect(() => {
     let cancelled = false;
     setReady(false);
@@ -185,7 +201,12 @@ export default function Stage({
           height={canvasHeight}
           aria-label={`${project.template} preview. Click a card to select it; drag or use the arrow keys to move the composition; double-click a card to replace its image.`}
           tabIndex={0}
-          onDoubleClick={() => onMedia(selected >= 0 ? selected : 0)}
+          onDoubleClick={(e) => {
+            // Replace the card under the pointer; the background does nothing.
+            const { x, y } = canvasPoint(e);
+            const slot = pick(e.currentTarget.width, e.currentTarget.height, projectRef.current, clock.current.time, x, y, hits.current);
+            if (slot >= 0) onMedia(slot);
+          }}
           onPointerDown={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
             const x =
@@ -255,15 +276,20 @@ export default function Stage({
             setDragging(false);
           }}
           onKeyDown={(e) => {
-            if (!e.key.startsWith("Arrow")) return;
+            if (!e.key.startsWith("Arrow") || e.metaKey || e.ctrlKey || e.altKey) return;
             e.preventDefault();
+            const step = e.shiftKey ? 10 : 1;
             const { x, y } = projectRef.current.settings;
             onMove(
-              x + (e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0),
-              y + (e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0),
-              true,
+              x + (e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0),
+              y + (e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0),
+              false,
             );
+            // Nudges less than 600 ms apart (or a held key) form one undo step.
+            clearTimeout(nudge.current);
+            nudge.current = setTimeout(commitNudge, 600);
           }}
+          onBlur={commitNudge}
         />
         {tipSlot >= 0 && !dragging && createPortal(
           <div ref={(el) => { tip.current = el; placeTip(el); }} className="hover-tooltip canvas-tooltip" aria-hidden="true">
