@@ -16,7 +16,7 @@ Shared React parts are `Button.jsx` and `UI.jsx` (PanelHeading, AccordionHeading
 - Hover: subtle neutral surface or black accordion text; no accordion background.
 - Selected: black border and default white surface, taking precedence over hover.
 - Keyboard focus: gray ring. Pointer interaction suppresses ordinary focus rings.
-- Numeric editing: gray slider ring even after pointer focus; transparent numeric editor.
+- Numeric editing: the value box turns white with a gray inset ring, even after pointer focus. Sliders are fills only (no outlines); keyboard focus rings the thumb.
 - Dragging: dimmed source, black insertion line and animated gap. Reduced motion disables transitions.
 - Invalid: error treatment and existing explanatory text.
 - Disabled: subdued controls with native disabled semantics.
@@ -24,7 +24,7 @@ Shared React parts are `Button.jsx` and `UI.jsx` (PanelHeading, AccordionHeading
 
 ## Density and typography
 
-Desktop control sizes are 24px small, 28px default and 32px comfortable. Touch targets use 44px through centralized density overrides for narrow screens and coarse pointers. Compact property rows retain the approved 10px gap. Media/template cards have intrinsic content height rather than a forced button height.
+Desktop control sizes are 24px small, 28px default and 32px comfortable. Touch targets use 44px through centralized density overrides for narrow screens and coarse pointers. Compact property rows retain the approved 10px gap; slider controls add 8px to it (18px between sliders) and keep a tight 2px between their label/value row and the track. Media/template cards have intrinsic content height rather than a forced button height.
 
 Normal spacing follows a 4px rhythm. 1px/2px allowances are optical adjustments; 10px is an intentional compact row exception. Panel heading/content padding and scrollbar insets have separate shared roles. Rounded controls/cards use 8px; canvas 12px; panels 16px.
 
@@ -32,7 +32,7 @@ Typography classes define family, size, weight, line height and tracking togethe
 
 ## Runtime values and exceptions
 
-Slider `--control-fill` belongs to the component and is set from live state. Selected cards on the canvas are not outlined, so the canvas has no selection colour. Artwork palettes, geometry, responsive breakpoints, aspect ratios, intrinsic text widths, drag pointer coordinates and animation content are not UI theme tokens.
+Slider `--control-progress` (0–1) belongs to the component and is set from live state; the track fill ends at the thumb's centre. Selected cards on the canvas are not outlined, so the canvas has no selection colour. Artwork palettes, geometry, responsive breakpoints, aspect ratios, intrinsic text widths, drag pointer coordinates and animation content are not UI theme tokens.
 
 ## Maintenance
 

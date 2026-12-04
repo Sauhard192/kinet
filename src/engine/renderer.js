@@ -89,6 +89,13 @@ function drawCard(ctx, img, crop, w, h, part = null) {
     ctx.globalAlpha = alpha;
     return;
   }
+  // A faded strip of a card (bent cards draw as many strips) uses the nearer
+  // copy alone. Blending through the layer below costs a clear, two draws and
+  // a copy per strip, which made curved templates far too slow on phones.
+  if (part) {
+    ctx.drawImage(...(mix < 0.5 ? near : far), ...dest);
+    return;
+  }
   // Faded card: blend at full opacity on a layer in screen space, then copy
   // it pixel for pixel, so the card's opacity applies once, not twice.
   const xs = [], ys = [];
@@ -359,16 +366,38 @@ export function render(
     const local = c.matrix || (c.shear ? [1, c.shear, 0, 1] : null);
     if (local) ctx.transform(local[0], local[1], local[2], local[3], 0, 0);
     ctx.globalAlpha = c.opacity;
-    ctx.beginPath();
-    ctx.roundRect(
-      -w / 2,
-      -h / 2,
-      w,
-      h,
-      // A bent card's outline carries the rounded corners itself.
-      c.outline ? 0 : Math.min(w, h) * Math.min(0.5, s.radius / 100),
-    );
+    const left = c.clipX * w - w / 2,
+      top = c.clipY * h - h / 2,
+      cw = c.clipW * w,
+      ch = c.clipH * h;
+    // A bent card's outline carries the rounded corners itself.
+    const radius = c.outline ? 0 : Math.min(w, h) * Math.min(0.5, s.radius / 100);
+    // A strip of a card (bent cards are drawn as many strips; wipes show part
+    // of a card) draws only its own piece of the image and of the shadow.
+    const strip = !c.clipPoly && !c.diagonal &&
+      (c.clipX > 1e-4 || c.clipY > 1e-4 || c.clipX + c.clipW < 1 - 1e-4 || c.clipY + c.clipH < 1 - 1e-4);
     if (project.shadow) {
+      ctx.save();
+      if (strip) {
+        // The card's shadow, limited to this strip's band (open-ended on the
+        // card's outer sides, so the bands tile the plane) and kept outside
+        // the card. Each card's shadow is then drawn once in total, and never
+        // over its own neighbouring strips.
+        const far = 1e5,
+          x0 = c.clipX <= 1e-4 ? -far : left,
+          x1 = c.clipX + c.clipW >= 1 - 1e-4 ? far : left + cw,
+          y0 = c.clipY <= 1e-4 ? -far : top,
+          y1 = c.clipY + c.clipH >= 1 - 1e-4 ? far : top + ch;
+        ctx.beginPath();
+        ctx.rect(x0, y0, x1 - x0, y1 - y0);
+        ctx.clip();
+        ctx.beginPath();
+        ctx.rect(-far, -far, 2 * far, 2 * far);
+        ctx.roundRect(-w / 2, -h / 2, w, h, radius);
+        ctx.clip("evenodd");
+      }
+      ctx.beginPath();
+      ctx.roundRect(-w / 2, -h / 2, w, h, radius);
       if (!shadow.spread) {
         ctx.shadowColor = shadow.rgba;
         ctx.shadowBlur = shadow.blur;
@@ -380,9 +409,8 @@ export function render(
         const sw = w + 2 * shadow.spread, sh = h + 2 * shadow.spread;
         if (sw > 0 && sh > 0) {
           const shape = new Path2D();
-          const radius = Math.max(0, Math.min(sw / 2, sh / 2,
-            Math.min(w, h) * Math.min(0.5, s.radius / 100) + shadow.spread));
-          shape.roundRect(-sw / 2, -sh / 2, sw, sh, radius);
+          const r = Math.max(0, Math.min(sw / 2, sh / 2, radius + shadow.spread));
+          shape.roundRect(-sw / 2, -sh / 2, sw, sh, r);
           ctx.save();
           // Convert the screen-aligned offset into the card's rotated coordinates.
           ctx.translate(shadow.x * Math.cos(angle) + shadow.y * Math.sin(angle),
@@ -393,7 +421,10 @@ export function render(
           ctx.restore();
         }
       }
+      ctx.restore();
     }
+    ctx.beginPath();
+    ctx.roundRect(-w / 2, -h / 2, w, h, radius);
     ctx.clip();
     if (c.outline) {
       // Clip to the card's shared outline (card space before the matrix), so
@@ -410,10 +441,6 @@ export function render(
       ctx.clip();
     }
     ctx.shadowColor = "transparent";
-    const left = c.clipX * w - w / 2,
-      top = c.clipY * h - h / 2,
-      cw = c.clipW * w,
-      ch = c.clipH * h;
     ctx.beginPath();
     if (c.clipPoly) {
       // Arbitrary convex clip, points in card-local fractions (0..1).
@@ -436,10 +463,19 @@ export function render(
     }
     const dimensions = imageSize(img),
       crop = centeredCrop(dimensions.width, dimensions.height, w / h);
-    drawCard(ctx, img, crop, w, h);
+    // A strip draws only its own piece of the image, plus a 2px margin so edge
+    // filtering and anti-aliasing still sample neighbouring pixels.
+    let part = null;
+    if (strip) {
+      const mx = 2 / Math.max(1, w), my = 2 / Math.max(1, h),
+        x0 = Math.max(0, c.clipX - mx), y0 = Math.max(0, c.clipY - my),
+        x1 = Math.min(1, c.clipX + c.clipW + mx), y1 = Math.min(1, c.clipY + c.clipH + my);
+      part = [x0, y0, x1 - x0, y1 - y0];
+    }
+    drawCard(ctx, img, crop, w, h, part);
     if (c.shade < 1) {
       ctx.fillStyle = `rgba(0,0,0,${1 - c.shade})`;
-      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillRect(left, top, cw, ch);
     }
     ctx.restore();
     hitboxes.push(hitboxFor(c, x, y, w, h, angle));
