@@ -80,6 +80,7 @@ function textureFor(image) {
     const texture = new THREE.CanvasTexture(image);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = anisotropy;
+    texture.userData.version = image.version;
     textures.set(image, texture);
     if (textures.size > 96) {
       const [old, tex] = textures.entries().next().value;
@@ -87,7 +88,13 @@ function textureFor(image) {
       textures.delete(old);
     }
   }
-  return textures.get(image);
+  const texture = textures.get(image);
+  // A GIF's canvas shows a new frame: upload it again.
+  if (texture.userData.version !== image.version) {
+    texture.userData.version = image.version;
+    texture.needsUpdate = true;
+  }
+  return texture;
 }
 function makeCard() {
   const material = new THREE.MeshBasicMaterial({
@@ -180,7 +187,7 @@ function configure(width, height, project, time, options = {}) {
       mesh.position.add(transitionOffset);
     }
     mesh.rotation.set(c.rx, c.ry, c.rz, "YXZ");
-    const image = cardTexture(project, c.i, options.mono),
+    const image = cardTexture(project, c.i, options.mono, time),
       effectiveRatio =
         c.surface && c.height ? c.width / c.height : cardAspect(project, image),
       dimensions = imageSize(image);

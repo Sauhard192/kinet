@@ -2,9 +2,16 @@ import { shadowStyle } from "./shadow.js";
 import { cardAspect, centeredCrop, imageSize } from "./crop.js";
 import { settingsAt } from "./model.js";
 import { motionLayout } from "./motion/index.js";
+import { gifFrame, isGifCanvas, isGifSource, loadGif } from "./gif.js";
 const cache = new Map();
-function imageFor(src) {
+// With a `time`, an animated GIF gives the canvas showing its frame at that
+// time (see gif.js); otherwise, and while it decodes, its still image.
+function imageFor(src, time) {
   if (!src) return null;
+  if (time !== undefined && isGifSource(src)) {
+    const frame = gifFrame(src, time);
+    if (frame) return frame;
+  }
   if (!cache.has(src)) {
     const i = new Image();
     i.src = src;
@@ -13,30 +20,42 @@ function imageFor(src) {
   const i = cache.get(src);
   return i.complete && i.naturalWidth ? i : null;
 }
-// Pre-shrunk copies of each still image, each half the size of the last.
+// Photos (stills and GIF frames) as opposed to placeholder canvases.
+const isPhoto = (img) => img instanceof HTMLImageElement || isGifCanvas(img);
+// Pre-shrunk copies of each image, each half the size of the last.
 // Canvas drawImage samples a big image drawn small with a plain bilinear
 // filter, so thin bright details (lines, text, grain) skip pixels unevenly
 // and shimmer as a card moves. Drawing from the copy nearest the on-screen
 // size keeps every shrink under 2x, which the filter handles cleanly.
+// A GIF's canvas bumps `version` on each new frame; its copies are then
+// redrawn into the same canvases as they are needed.
 const mipCache = new WeakMap();
 function mipLevel(img, level) {
-  if (level <= 0 || !(img instanceof HTMLImageElement)) return img;
-  let levels = mipCache.get(img);
-  if (!levels) mipCache.set(img, (levels = [img]));
-  for (let k = levels.length; k <= level; k++) {
-    const prev = levels[k - 1],
+  if (level <= 0 || !isPhoto(img)) return img;
+  let mips = mipCache.get(img);
+  if (!mips) mipCache.set(img, (mips = { levels: [img], valid: 1, version: img.version }));
+  if (mips.version !== img.version) {
+    mips.version = img.version;
+    mips.valid = 1;
+  }
+  for (let k = mips.valid; k <= level; k++) {
+    const prev = mips.levels[k - 1],
       { width, height } = imageSize(prev);
     if (width < 16 || height < 16) return prev;
-    const next = document.createElement("canvas");
-    next.width = Math.max(1, Math.round(width / 2));
-    next.height = Math.max(1, Math.round(height / 2));
+    let next = mips.levels[k];
+    if (!next) {
+      next = mips.levels[k] = document.createElement("canvas");
+      next.width = Math.max(1, Math.round(width / 2));
+      next.height = Math.max(1, Math.round(height / 2));
+    }
     const g = next.getContext("2d");
+    g.clearRect(0, 0, next.width, next.height);
     g.imageSmoothingEnabled = true;
     g.imageSmoothingQuality = "high";
     g.drawImage(prev, 0, 0, next.width, next.height);
-    levels.push(next);
+    mips.valid = k + 1;
   }
-  return levels[level];
+  return mips.levels[level];
 }
 // Copy `crop` of `img` from the given pre-shrunk copy: [source, sx, sy, sw, sh].
 function cropFrom(img, level, crop) {
@@ -60,7 +79,7 @@ function drawCard(ctx, img, crop, w, h, part = null) {
   const [fx, fy, fw, fh] = part || [0, 0, 1, 1],
     piece = { x: crop.x + fx * crop.width, y: crop.y + fy * crop.height, width: fw * crop.width, height: fh * crop.height },
     dest = [-w / 2 + fx * w, -h / 2 + fy * h, fw * w, fh * h];
-  if (!(img instanceof HTMLImageElement)) {
+  if (!isPhoto(img)) {
     ctx.drawImage(img, piece.x, piece.y, piece.width, piece.height, ...dest);
     return;
   }
@@ -259,10 +278,10 @@ export function focusCards(cards, slot) {
   for (const card of cards) if (card.i !== slot) card.opacity *= FOCUS_DIM;
   return cards;
 }
-export function cardTexture(project, i, mono) {
+export function cardTexture(project, i, mono, time) {
   return mono
     ? sampleCard(i, true)
-    : imageFor(project.media[i % project.count]?.src) || sampleCard(i, false);
+    : imageFor(project.media[i % project.count]?.src, time) || sampleCard(i, false);
 }
 export function render(
   ctx,
@@ -291,7 +310,7 @@ export function render(
   }
   ctx.fillRect(0, 0, width, height);
   if (project.bgMode === "Image") {
-    let bg = imageFor(project.bgImage);
+    let bg = imageFor(project.bgImage, time);
     if (bg) cover(ctx, bg, 0, 0, width, height);
   }
   const unit = ((Math.min(width, height) / 10) * s.zoom) / 100;
@@ -322,7 +341,7 @@ export function render(
     if (fading && c.group !== fading.group) settle();
     if (c.opacity < 0.001 || c.scale < 0.001 || c.clipW <= 0 || c.clipH <= 0)
       continue;
-    const img = cardTexture(project, c.i, mono);
+    const img = cardTexture(project, c.i, mono, time);
     const w = c.width * c.scale * unit,
       h =
         (c.surface && c.height
@@ -543,9 +562,13 @@ export async function prepareMedia(project) {
   ].filter(Boolean);
   await Promise.all(
     sources.map((src) => {
+      if (isGifSource(src)) loadGif(src);
       imageFor(src);
       const image = cache.get(src);
-      return image.decode().catch(() => {});
+      return Promise.all([
+        image.decode().catch(() => {}),
+        isGifSource(src) && loadGif(src),
+      ]);
     }),
   );
 }
