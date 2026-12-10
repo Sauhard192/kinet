@@ -3,6 +3,7 @@ import { cardAspect, centeredCrop, imageSize } from "./crop.js";
 import { settingsAt } from "./model.js";
 import { motionLayout } from "./motion/index.js";
 import { gifFrame, isGifCanvas, isGifSource, loadGif } from "./gif.js";
+import { logoBox } from "./logo.js";
 const cache = new Map();
 // With a `time`, an animated GIF gives the canvas showing its frame at that
 // time (see gif.js); otherwise, and while it decodes, its still image.
@@ -576,7 +577,7 @@ export function render(
     hitboxes.push(hitboxFor(c, x, y, w, h, angle));
   }
   settle();
-  renderOverlay(ctx, width, height, project);
+  renderOverlay(ctx, width, height, project, time);
   return hitboxes;
   function hitboxFor(c, x, y, w, h, angle) {
     return {
@@ -600,7 +601,14 @@ export function render(
   }
 }
 
-export function renderOverlay(ctx, width, height, project) {
+// The logo's box on a (width × height) canvas, or null while it loads.
+export function logoBounds(project, width, height) {
+  const image = project.logo && imageFor(project.logo.src);
+  if (!image) return null;
+  const { width: iw, height: ih } = imageSize(image);
+  return logoBox(project.logo, width, height, iw / ih);
+}
+export function renderOverlay(ctx, width, height, project, time) {
   const min = Math.min(width, height);
   for (const text of project.texts) {
     ctx.save();
@@ -616,16 +624,14 @@ export function renderOverlay(ctx, width, height, project) {
     );
     ctx.restore();
   }
-  const logo = imageFor(project.logo);
-  if (logo) {
-    let w = min * 0.12;
-    ctx.drawImage(
-      logo,
-      width - w - min * 0.04,
-      min * 0.04,
-      w,
-      (w * logo.height) / logo.width,
-    );
+  const box = logoBounds(project, width, height);
+  if (box && project.logo.opacity > 0) {
+    ctx.save();
+    ctx.globalAlpha = project.logo.opacity / 100;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(imageFor(project.logo.src, time) || imageFor(project.logo.src), box.x, box.y, box.w, box.h);
+    ctx.restore();
   }
 }
 
@@ -633,7 +639,7 @@ export async function prepareMedia(project) {
   const sources = [
     ...placeholderSources,
     ...project.media.map((m) => m?.src),
-    project.logo,
+    project.logo?.src,
     project.bgImage,
   ].filter(Boolean);
   await Promise.all(

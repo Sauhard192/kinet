@@ -3,6 +3,12 @@ import { createPortal } from "react-dom";
 import { ratios } from "../engine/model.js";
 import { draw, prepareRenderer, pick } from "../engine/renderEngine.js";
 import { usesThree } from "../engine/layout3d.js";
+import { logoBounds } from "../engine/renderer.js";
+import { freePlacement } from "../engine/logo.js";
+import LogoOverlay from "./LogoOverlay.jsx";
+// Smoother 3D edges on desktop; phones skip it to keep playback fast.
+const STAGE_SUPERSAMPLE = matchMedia("(pointer: fine)").matches ? 2 : 1;
+
 export default function Stage({
   project,
   projectRef,
@@ -11,6 +17,15 @@ export default function Stage({
   onSelect,
   onMove,
   onMedia,
+  // Image files dropped on the preview fill the empty slots.
+  onDropFiles = () => {},
+  // The logo: whether it is selected, and its edits (see LogoOverlay).
+  logoPicked = false,
+  showLogoMargin = false,
+  onLogoPick = () => {},
+  onLogo = () => {},
+  onLogoReplace = () => {},
+  onLogoRemove = () => {},
   // Slot hovered in the media list: fade every card that isn't showing it.
   focusSlot = -1,
   // Reports the slot of the card under the mouse, so its list row can light up.
@@ -55,13 +70,20 @@ export default function Stage({
       y: ((e.clientY - rect.top) / rect.height) * e.currentTarget.height,
     };
   };
+  // nudge.current: { timer, commit } for the composition or the logo.
   const commitNudge = () => {
     if (!nudge.current) return;
-    clearTimeout(nudge.current);
+    clearTimeout(nudge.current.timer);
+    const { commit } = nudge.current;
     nudge.current = null;
-    onMove(null, null, true);
+    commit();
   };
-  useEffect(() => () => clearTimeout(nudge.current), []);
+  const scheduleNudge = (commit) => {
+    if (nudge.current && nudge.current.commit !== commit) commitNudge();
+    clearTimeout(nudge.current?.timer);
+    nudge.current = { commit, timer: setTimeout(commitNudge, 600) };
+  };
+  useEffect(() => () => clearTimeout(nudge.current?.timer), []);
   useEffect(() => {
     let cancelled = false;
     setReady(false);
@@ -125,7 +147,7 @@ export default function Stage({
             c.height,
             projectRef.current,
             clock.current.time,
-            { hitboxes: hits.current, focusSlot: latest.current.focusSlot },
+            { hitboxes: hits.current, focusSlot: latest.current.focusSlot, supersample: STAGE_SUPERSAMPLE },
           );
         } catch (error) {
           setRenderError(error.message);
@@ -145,6 +167,8 @@ export default function Stage({
   }, [ready]);
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
+      // Can fire once more as the editor unmounts (e.g. going home).
+      if (!wrap.current) return;
       const r = entries[0].contentRect;
       const titleSpace = parseFloat(getComputedStyle(wrap.current).getPropertyValue("--space-8"));
       setBounds({ width: r.width, height: Math.max(0, r.height - titleSpace) });
@@ -181,6 +205,12 @@ export default function Stage({
       window.removeEventListener("resize", onResize);
     };
   }, []);
+  // Stable commit callbacks (a pending nudge compares them), calling the
+  // latest props.
+  const edits = useRef(null);
+  edits.current = { onMove, onLogo };
+  const commitMove = useRef(() => edits.current.onMove(null, null, true)).current;
+  const commitLogo = useRef(() => edits.current.onLogo({}, true)).current;
   const ratio = ratios[project.ratio];
   const stageWidth = Math.min(bounds.width, bounds.height * ratio);
   // Until the canvas is measured, fall back to the old fixed 1920px size.
@@ -193,6 +223,16 @@ export default function Stage({
       <div
         className="canvas-wrap"
         style={{ width: stageWidth, height: stageWidth / ratio }}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          onDropFiles(e.dataTransfer.files);
+        }}
       >
         <canvas
           ref={canvasRef}
@@ -276,20 +316,44 @@ export default function Stage({
             setDragging(false);
           }}
           onKeyDown={(e) => {
+            const logoBox = logoPicked && logoBounds(projectRef.current, e.currentTarget.width, e.currentTarget.height);
+            if (logoBox && (e.key === "Delete" || e.key === "Backspace")) {
+              e.preventDefault();
+              onLogoRemove();
+              return;
+            }
             if (!e.key.startsWith("Arrow") || e.metaKey || e.ctrlKey || e.altKey) return;
             e.preventDefault();
-            const step = e.shiftKey ? 10 : 1;
+            const step = e.shiftKey ? 10 : 1,
+              dx = e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0,
+              dy = e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0;
+            if (logoBox) {
+              // Nudge the selected logo by screen pixels; this unpins it.
+              const k = e.currentTarget.width / e.currentTarget.getBoundingClientRect().width;
+              onLogo(freePlacement({ ...logoBox, x: logoBox.x + dx * k, y: logoBox.y + dy * k }, e.currentTarget.width, e.currentTarget.height), false);
+              scheduleNudge(commitLogo);
+              return;
+            }
             const { x, y } = projectRef.current.settings;
-            onMove(
-              x + (e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0),
-              y + (e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0),
-              false,
-            );
+            onMove(x + dx, y + dy, false);
             // Nudges less than 600 ms apart (or a held key) form one undo step.
-            clearTimeout(nudge.current);
-            nudge.current = setTimeout(commitNudge, 600);
+            scheduleNudge(commitMove);
           }}
           onBlur={commitNudge}
+        />
+        <LogoOverlay
+          logo={project.logo}
+          width={canvasWidth}
+          height={canvasHeight}
+          // Screen pixels per canvas pixel: the canvas's own CSS width (the
+          // frame's border sits outside it).
+          scale={(canvasRef.current?.clientWidth || stageWidth) / canvasWidth}
+          picked={logoPicked}
+          showMargin={showLogoMargin}
+          onPick={onLogoPick}
+          onLogo={onLogo}
+          onReplace={onLogoReplace}
+          onFocusCanvas={() => canvasRef.current?.focus({ preventScroll: true })}
         />
         {tipSlot >= 0 && !dragging && createPortal(
           <div ref={(el) => { tip.current = el; placeTip(el); }} className="hover-tooltip canvas-tooltip" aria-hidden="true">

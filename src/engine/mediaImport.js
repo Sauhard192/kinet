@@ -3,7 +3,7 @@ const MAX_SIDE = 4096;
 const REENCODE_BYTES = 2 * 1024 * 1024;
 const names = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 export function uploadSlots(project, target, replace = false) {
-  if (target === "background") return [0];
+  if (target === "background" || target === "logo") return [0];
   if (replace) return Array.from({length: MAX_SLOTS}, (_,i) => i);
   const indices = Array.from({length: MAX_SLOTS}, (_,i) => i);
   if (typeof target !== "number") return indices.filter((i) => !project.media[i]);

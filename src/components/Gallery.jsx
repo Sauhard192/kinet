@@ -3,8 +3,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { groups, initialProject, templateDefaults } from "../engine/model.js";
 import { searchTemplates } from "../engine/templateSearch.js";
 import { registerThumbnail } from "../engine/thumbnailScheduler.js";
+import { useFavorites } from "../engine/favorites.js";
 import Icon, { IconButton } from "./Icon.jsx";
-import { PanelHeading, AccordionHeading, SelectableCard } from "./UI.jsx";
+import { AccordionHeading, SelectableCard } from "./UI.jsx";
 export function Thumbnail({ name, size = 240 }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -17,17 +18,23 @@ export function Thumbnail({ name, size = 240 }) {
 export function groupLabel(name) {
   return name.charAt(0) + name.slice(1).toLowerCase().replace(/^d /, "D ");
 }
-export default function Gallery({ current, onSelect, onClose, onOpenSearch }) {
+// The Templates tab of the left panel: search filter and grouped template
+// cards. Rendered straight into the panel (see LeftPanel).
+export default function TemplateBrowser({ current, onSelect, onOpenSearch }) {
   const [closed, setClosed] = useState({});
   const [query, setQuery] = useState("");
+  const favorites = useFavorites();
+  // Favourites (hearted on the home page) come first as their own group.
+  const shownGroups = favorites.length
+    ? [{ name: "FAVOURITES", items: favorites.map((name) => [name]) }, ...groups]
+    : groups;
   const searching = query.trim() !== "";
   const matches = useMemo(
     () => searching ? new Set(searchTemplates(query).map((t) => t.name)) : null,
     [query, searching],
   );
   return (
-    <aside className="gallery panel" aria-label="Motion templates">
-      <PanelHeading title="Templates" onClose={onClose} />
+    <>
       <div className="template-filter">
         <label className="search-field">
           <Icon name="search" size="var(--icon-size-small)" />
@@ -59,7 +66,7 @@ export default function Gallery({ current, onSelect, onClose, onOpenSearch }) {
           <Button variant="secondary" onClick={() => setQuery("")}>Clear search</Button>
         </div>
       )}
-      {groups.map((g) => {
+      {shownGroups.map((g) => {
         const shown = searching ? g.items.filter(([name]) => matches.has(name)).length : g.items.length;
         const expanded = searching || !closed[g.name];
         return (
@@ -98,6 +105,6 @@ export default function Gallery({ current, onSelect, onClose, onOpenSearch }) {
           </section>
         );
       })}
-    </aside>
+    </>
   );
 }

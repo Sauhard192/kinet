@@ -272,7 +272,37 @@ h3 {
   border-radius: var(--radius-panel);
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
-.gallery > section {
+/* Panels with an overlay scrollbar (OverlayScrollbar): no native bar, so
+   content keeps its full width whether or not it scrolls, and no side
+   inset is needed for one. */
+.panel.has-overlay-scrollbar {
+  scrollbar-width: none;
+  border-right-width: 0;
+}
+.panel.has-overlay-scrollbar::-webkit-scrollbar { display: none; }
+.overlay-scrollbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-index-raised);
+  height: 0;
+}
+.overlay-scrollbar-thumb {
+  position: absolute;
+  top: 0;
+  right: 3px;
+  width: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--scrollbar-thumb);
+  transition: background var(--duration-hover) var(--ease-standard), width var(--duration-hover) var(--ease-standard);
+}
+.overlay-scrollbar-thumb[hidden] { display: none; }
+/* Darker and a touch wider while pointed at or dragged. */
+.overlay-scrollbar-thumb:hover,
+.overlay-scrollbar-thumb.is-dragging {
+  width: 8px;
+  background: var(--border-emphasis);
+}
+.panel-tab-body > section {
   padding-inline: var(--panel-content-padding);
 }
 .group-heading {
@@ -415,33 +445,6 @@ h3 {
 .property-section {
   padding: var(--panel-content-padding);
   border-bottom: var(--border-width-default) solid var(--border-default);
-}
-.frame-options {
-  display: flex;
-  border-radius: var(--radius-control);
-  background: var(--surface-panel);
-  padding: 0;
-  gap: var(--space-1);
-}
-.frame-options button {
-  flex: 1;
-  flex-direction: column;
-  color: var(--text-secondary);
-  padding: var(--control-padding-block) 0;
-  gap: var(--space-1);
-  font-size: var(--text-caption-size);
-  border-color: transparent;
-}
-.frame-options i {
-  display: block;
-  border: var(--border-width-default) solid var(--border-emphasis);
-  border-radius: var(--radius-detail);
-}
-.frame-options .active {
-  background: var(--surface-control);
-  border-color: var(--border-selected);
-  box-shadow: none;
-  color: var(--text-primary);
 }
 
 .media-upload-button {
@@ -729,7 +732,8 @@ h3 {
 }
 .upload-background.ui-button--tertiary {
   width: 100%;
-  padding: var(--space-3) var(--space-2);
+  /* Same height as the panel's other buttons. */
+  padding: var(--control-padding-block) var(--space-2);
   border: var(--border-width-default) dashed var(--border-default);
   
   color: var(--text-secondary);
@@ -976,7 +980,7 @@ kbd {
     padding-right: var(--space-12);
   }
 }
-@media (max-width: 1150px) {
+@media (max-width: 1024px) {
   .editor {
     grid-template-columns: 216px minmax(0, 1fr) 304px;
   }
@@ -1009,7 +1013,7 @@ kbd {
     min-width: 79px;
   }
 }
-@media (max-width: 1150px) {
+@media (max-width: 1024px) {
   .editor {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: 60px minmax(0, 1fr) var(--layout-mobile-bar-height);
@@ -1026,16 +1030,17 @@ kbd {
     box-shadow: none;
     overscroll-behavior: contain;
   }
-  .editor:is(.show-templates, .show-properties) {
+  .editor:is(.show-templates, .show-media, .show-properties) {
     grid-template-rows: 60px minmax(0, 1fr) minmax(0, 2fr) var(--layout-mobile-bar-height);
   }
-  .editor:is(.show-templates, .show-properties) .mobile-nav {
+  .editor:is(.show-templates, .show-media, .show-properties) .mobile-nav {
     grid-row: 4;
   }
   /* The bottom bar opens and closes these panels, so they need no header. */
   .gallery > .panel-heading,
   .properties > .panel-heading { display: none; }
   .show-templates .gallery,
+  .show-media .gallery,
   .show-properties .properties {
     display: block;
   }
@@ -1098,7 +1103,7 @@ kbd {
 }
 /* Phone top bar, up to just below tablet width: above this the centred name
    would run into the Save and Export buttons. */
-@media (max-width: 767px) {
+@media (max-width: 760px) {
   .topbar {
     gap: var(--space-2);
     padding: 0 var(--space-2-50);
@@ -1248,7 +1253,7 @@ kbd {
   white-space: nowrap;
   font-size: var(--text-caption-size);
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .control-number {
     font-size: var(--text-input-mobile-size);
     min-height: var(--control-height-comfortable);
@@ -1604,10 +1609,11 @@ kbd {
 .field .control-label { margin: 0; }
 .panel-heading .panel-close { display: none; width: var(--control-height-touch); height: var(--control-height-touch); }
 
-@media (max-width: 900px) {
+/* Panels are overlays here (see the 1024px editor rules): show their close. */
+@media (max-width: 1024px) {
   .panel-heading .panel-close { display: inline-flex; }
 }
-@media (max-width: 900px), (pointer: coarse) {
+@media (pointer: coarse) {
   .ui-button:not(.template):not(.slot-info) { min-height: var(--control-height-touch); }
   .icon-button, .panel-close, .drag-handle, .remove-media {
     min-width: var(--control-height-touch);
@@ -1622,11 +1628,6 @@ kbd {
   border-color: transparent;
 }
 /* Frame options retain their selected border. */
-.frame-options .ui-button[aria-pressed="true"] {
-  background: var(--surface-selected);
-  color: var(--text-selected);
-  border-color: var(--border-selected);
-}
 
 /* Public SVG assets inherit the surrounding semantic foreground color. */
 .ui-icon {
@@ -1709,11 +1710,11 @@ kbd {
 }
 
 /* Open mobile/tablet panels share the workspace vertically with the preview. */
-@media (max-width: 1150px) {
-  .editor:is(.show-templates, .show-properties) .stage-area {
+@media (max-width: 1024px) {
+  .editor:is(.show-templates, .show-media, .show-properties) .stage-area {
     padding: var(--space-2);
   }
-  .editor:is(.show-templates, .show-properties) .transport {
+  .editor:is(.show-templates, .show-media, .show-properties) .transport {
     margin: var(--space-1) var(--space-2);
   }
   .gallery .template-grid {
@@ -1741,7 +1742,7 @@ kbd {
   padding: 0;
 }
 .ui-button--tertiary { border-color: transparent; }
-@media (max-width: 900px), (pointer: coarse) {
+@media (pointer: coarse) {
   .ui-button { --button-height: var(--button-height-lg); }
 }
 
@@ -1929,10 +1930,9 @@ kbd {
 .project-rename-label { display: grid; gap: var(--space-2); color: var(--text-secondary); }
 .project-rename-label input { width: 100%; min-height: var(--control-height-touch); padding: var(--space-3); border: var(--border-width-default) solid var(--border-default); border-radius: var(--radius-control); background: var(--surface-control); color: var(--text-primary); }
 .editor-storage-notice { position: fixed; bottom: var(--space-8); left: 50%; transform: translateX(-50%); z-index: var(--z-index-toast); max-width: calc(100% - var(--space-8)); padding: var(--space-3); border-radius: var(--radius-control); background: var(--surface-warning); color: var(--text-on-warning); box-shadow: var(--shadow-toast); }
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .projects-page-topbar { min-height: 60px; }
   .projects-page-content { padding: var(--space-4) var(--space-5) var(--space-12); }
-  .projects-grid { grid-template-columns: minmax(0, 1fr); }
   /* Both actions float at the bottom right: Import stacked above the
      slightly larger New project. */
   .projects-page-content { padding-bottom: calc(var(--space-16) * 3); }
@@ -2167,10 +2167,13 @@ kbd {
   padding: 0 var(--space-1) 0 var(--control-padding-inline);
   background: var(--surface-control);
   border: var(--border-width-default) solid var(--border-default);
-  border-radius: var(--radius-control);
+  /* Matches the buttons' 12px rounding. */
+  border-radius: var(--radius-button);
   color: var(--text-secondary);
   cursor: text;
 }
+/* The editor's Templates tab keeps the original 8px corners. */
+.template-filter .search-field { border-radius: var(--radius-control); }
 .search-field:focus-within {
   border-color: var(--border-focus);
 }
@@ -2335,6 +2338,985 @@ dialog.template-search-dialog:not([open]) { display: none; }
 
 /* Keyboard shortcut hints are hidden in the mobile UI: on phone-width
    windows and on touch-only devices, which have no keyboard to use them. */
-@media (max-width: 640px), (hover: none) and (pointer: coarse) {
+@media (max-width: 760px), (pointer: coarse) {
   .keyboard-only { display: none !important; }
+}
+
+/* ── Logo ─────────────────────────────────────────────────────────────── */
+.canvas-wrap {
+  position: relative;
+}
+/* Editor-only box over the logo drawn in the canvas: hover outline, drag to
+   move, corner handles when selected. Never part of an export. */
+.logo-frame {
+  position: absolute;
+  cursor: move;
+  touch-action: none;
+  border-radius: var(--radius-small);
+}
+.logo-frame:hover {
+  outline: var(--border-width-default) solid color-mix(in srgb, var(--stage-selection) 60%, transparent);
+  outline-offset: 2px;
+}
+/* Selected: a blue bounding box with corner handles. */
+.logo-frame.is-picked {
+  outline: var(--border-width-focus) solid var(--stage-selection);
+  outline-offset: 2px;
+}
+.logo-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  border: var(--border-width-focus) solid var(--stage-selection);
+  border-radius: 2px;
+  background: var(--surface-panel);
+  touch-action: none;
+}
+.logo-handle--top-left { left: -2px; top: -2px; cursor: nwse-resize; }
+.logo-handle--top-right { right: -2px; top: -2px; cursor: nesw-resize; }
+.logo-handle--bottom-left { left: -2px; bottom: -2px; cursor: nesw-resize; }
+.logo-handle--bottom-right { right: -2px; bottom: -2px; cursor: nwse-resize; }
+/* Snapping guides while dragging the logo. */
+.logo-guide {
+  position: absolute;
+  pointer-events: none;
+  background: var(--stage-selection);
+  opacity: 0.8;
+}
+/* The margin's edge while moving the logo. */
+.logo-margin {
+  position: absolute;
+  pointer-events: none;
+  border: var(--border-width-default) solid var(--stage-margin);
+}
+.logo-guide--v { top: 0; bottom: 0; width: 1px; }
+.logo-guide--h { left: 0; right: 0; height: 1px; }
+
+/* Logo section */
+.logo-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: calc(var(--control-row-gap) + var(--space-2));
+}
+.logo-file-thumb {
+  flex-shrink: 0;
+  width: var(--control-height-comfortable);
+  height: var(--control-height-comfortable);
+  object-fit: contain;
+  padding: var(--space-1);
+  border-radius: var(--radius-control);
+  /* Checkerboard so white and transparent logos stay visible. */
+  background: repeating-conic-gradient(var(--surface-control) 0 25%, var(--surface-hover) 0 50%) 0 0 / 10px 10px;
+}
+.logo-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-primary);
+}
+.logo-anchor-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: calc(var(--control-row-gap) + var(--space-2));
+}
+.logo-anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 22px);
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+}
+.logo-anchor {
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+.logo-anchor::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--text-secondary);
+}
+.logo-anchor:hover {
+  background: var(--surface-hover);
+}
+.logo-anchor[aria-pressed="true"] {
+  background: var(--action-primary);
+}
+.logo-anchor[aria-pressed="true"]::after {
+  width: 6px;
+  height: 6px;
+  background: var(--text-inverse);
+}
+.logo-anchor:focus-visible {
+  outline: 2px solid var(--action-primary);
+  outline-offset: 1px;
+}
+.logo-hint {
+  display: block;
+  margin: 0 0 var(--space-2);
+}
+
+/* ── Left panel tabs (Templates | Media) ─────────────────────────────── */
+.panel-tabs {
+  gap: var(--space-2);
+}
+.panel-tabs .choices {
+  flex: 1;
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.panel-tabs .choice-option {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+/* The selected tab's label goes black; its icon stays a mid grey. */
+.panel-tabs .choice-option[aria-pressed="true"] .ui-icon { color: var(--text-secondary); }
+/* Filled-slot count beside "Media". */
+.panel-tab-count {
+  min-width: 18px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: var(--text-micro-size);
+  line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.panel-tabs .choice-option[aria-pressed="true"] .panel-tab-count {
+  background: var(--surface-control);
+  color: var(--text-primary);
+}
+.media-panel {
+  padding: var(--space-1) var(--panel-content-padding) var(--panel-content-padding);
+}
+/* Phones: four items share the bottom bar, so each button stacks its icon
+   above a smaller label. */
+@media (max-width: 480px) {
+  .mobile-nav > button {
+    flex-direction: column;
+    gap: var(--space-0-50);
+    height: calc(var(--layout-mobile-bar-height) - var(--space-2));
+    min-width: 56px;
+    padding: 0 var(--space-1);
+    font-size: var(--text-micro-size);
+  }
+}
+
+/* ── Segmented controls: sliding selection ─────────────────────────────── */
+/* One highlight pill slides between options (see SegmentedControl); the
+   pressed option itself stays transparent above it. */
+.choices--slider {
+  position: relative;
+  isolation: isolate;
+}
+.choice-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  border-radius: var(--radius-small);
+  background: var(--surface-selected);
+  box-shadow: var(--shadow-control);
+  transition:
+    transform var(--duration-settle) var(--ease-enter),
+    width var(--duration-settle) var(--ease-enter),
+    height var(--duration-settle) var(--ease-enter),
+    opacity var(--duration-hover) var(--ease-standard);
+}
+.choices.choices--slider .choice-option[aria-pressed="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .choice-highlight { transition: none; }
+}
+
+/* Borderless text fields inside a styled box (template search filter and
+   dialog) drop the global input radius: with no padding, the rounded corner
+   clipped the text cursor at the left edge into a chopped shape. */
+.search-field input,
+.template-search-field input {
+  border-radius: 0;
+  caret-color: var(--text-primary);
+}
+
+/* Logo section: a little air between the Add logo button and its hint. */
+.upload-background + .logo-hint {
+  margin-top: var(--space-2);
+}
+
+/* Left panel tab change: the incoming contents slide in from the side being
+   moved towards (Media is to the right of Templates) and fade up. The very
+   first render has no direction change, so it starts still. */
+.panel-tab-body--forward {
+  animation: tab-in-forward var(--duration-enter) var(--ease-enter);
+}
+.panel-tab-body--back {
+  animation: tab-in-back var(--duration-enter) var(--ease-enter);
+}
+@keyframes tab-in-forward {
+  from { opacity: 0; transform: translateX(14px); }
+}
+@keyframes tab-in-back {
+  from { opacity: 0; transform: translateX(-14px); }
+}
+/* The image count pops in when it appears or changes. */
+.panel-tab-count {
+  animation: count-pop var(--duration-settle) var(--ease-settle);
+}
+@keyframes count-pop {
+  from { opacity: 0; transform: scale(0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-tab-body--forward,
+  .panel-tab-body--back,
+  .panel-tab-count { animation: none; }
+}
+
+/* Full-width panel actions (Add logo, Upload background, Upload images,
+   Clear images, Reset all template settings) are 40px tall; touch density
+   keeps its larger 44px targets. */
+.panel :is(.upload-background, .media-upload-button, .subtle-button.full) {
+  min-height: max(var(--button-height-panel), var(--control-height-comfortable));
+}
+
+/* ── Home: same frame as the editor ────────────────────────────────────── */
+/* Wide screens: top bar across the top, the sidebar a floating rounded
+   panel on the left (256px, like the editor's left panel), and the content
+   filling the rest, scrolling on its own. 12px gaps all round. */
+.projects-page:has(.home-layout) {
+  height: 100dvh;
+  padding: var(--space-3);
+}
+.home-layout {
+  display: grid;
+  grid-template-columns: 256px minmax(0, 1fr);
+  gap: var(--space-3);
+  height: 100%;
+  min-height: 0;
+}
+.home-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border-radius: var(--radius-panel);
+}
+/* The kinet logo heads the sidebar (the home page has no top bar). */
+.home-sidebar-brand {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.home-sidebar-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.home-sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-50);
+  min-height: var(--button-height-panel);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-hover) var(--ease-standard), color var(--duration-hover) var(--ease-standard);
+}
+.home-sidebar-item:hover {
+  background: var(--surface-hover-subtle);
+  color: var(--text-primary);
+}
+.home-sidebar-item[aria-current="page"] {
+  background: var(--surface-control);
+  color: var(--text-primary);
+}
+.home-sidebar-count {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: var(--text-caption-size);
+  font-variant-numeric: tabular-nums;
+}
+/* The content fills the rest of the screen and scrolls on its own. */
+.home-layout .projects-page-content {
+  max-width: none;
+  margin: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-5) var(--space-5) var(--space-16);
+}
+.home-tab-body {
+  animation: home-tab-in var(--duration-enter) var(--ease-enter);
+}
+@keyframes home-tab-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+.home-template-search {
+  width: min(100%, 280px);
+}
+
+/* ── Filter pills: squircles with a sliding dark highlight ─────────────── */
+.filter-pills {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-5) 0 var(--space-6);
+}
+.filter-pill,
+.filter-pill-highlight {
+  /* Squircle: a rounded rectangle, not a capsule. Browsers with
+     corner-shape get true continuous (superellipse) corners. */
+  border-radius: 10px;
+}
+@supports (corner-shape: squircle) {
+  .filter-pill,
+  .filter-pill-highlight {
+    border-radius: 14px;
+    corner-shape: squircle;
+  }
+}
+.filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 34px;
+  padding: 0 var(--space-3);
+  border: var(--border-width-default) solid var(--border-default);
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-label-size);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-hover) var(--ease-standard), border-color var(--duration-hover) var(--ease-standard);
+}
+.filter-pill:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+}
+.filter-pill[aria-pressed="true"] {
+  color: var(--text-inverse);
+  border-color: transparent;
+  /* The dark highlight below shows through. */
+  background: transparent;
+}
+.filter-pill-count {
+  color: inherit;
+  opacity: var(--opacity-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.filter-pill-highlight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+  background: var(--action-primary);
+  transition:
+    transform var(--duration-settle) var(--ease-enter),
+    width var(--duration-settle) var(--ease-enter),
+    height var(--duration-settle) var(--ease-enter),
+    opacity var(--duration-hover) var(--ease-standard);
+}
+.filter-pill:focus-visible {
+  outline: var(--border-width-focus) solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* ── Template cards ────────────────────────────────────────────────────── */
+.home-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+  gap: var(--space-5) var(--space-4);
+}
+.home-template-card {
+  position: relative;
+  min-width: 0;
+}
+.home-template-open {
+  display: grid;
+  width: 100%;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.home-template-open:disabled { cursor: progress; }
+.home-template-preview {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  margin-bottom: var(--space-1);
+  border: var(--border-width-default) solid var(--border-default);
+  border-radius: var(--radius-card);
+  background: var(--surface-control);
+  transition: border-color var(--duration-hover) var(--ease-standard), box-shadow var(--duration-hover) var(--ease-standard);
+}
+.home-template-preview canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform var(--duration-settle) var(--ease-enter);
+}
+.home-template-open:hover .home-template-preview {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-canvas);
+}
+.home-template-open:hover .home-template-preview canvas {
+  transform: scale(1.03);
+}
+.home-template-open:focus-visible {
+  outline: none;
+}
+.home-template-open:focus-visible .home-template-preview {
+  outline: var(--border-width-focus) solid var(--border-focus);
+  outline-offset: 2px;
+}
+.home-template-name {
+  font-size: var(--text-body-size);
+  font-weight: var(--font-weight-medium);
+  color: var(--text-primary);
+}
+.home-template-group {
+  font-size: var(--text-caption-size);
+  color: var(--text-secondary);
+}
+/* Heart: faint until the card is hovered; solid once favourited. */
+.ui-button.home-template-favorite {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-round);
+  background: var(--surface-panel);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-control);
+  opacity: 0;
+  transition: opacity var(--duration-hover) var(--ease-standard), color var(--duration-hover) var(--ease-standard), transform var(--duration-press) var(--ease-standard);
+}
+.home-template-card:hover .home-template-favorite,
+.home-template-favorite:focus-visible,
+.home-template-favorite.is-favorite {
+  opacity: 1;
+}
+.home-template-favorite:hover { color: var(--text-primary); }
+.home-template-favorite:active { transform: scale(0.9); }
+/* Favourited: a filled light red heart on a pale pink circle. */
+.ui-button.home-template-favorite.is-favorite {
+  color: var(--favorite);
+  background: var(--favorite-surface);
+}
+.ui-button.home-template-favorite.is-favorite:hover { color: var(--favorite-strong); }
+
+/* Touch screens have no hover: keep the hearts visible. */
+@media (hover: none) {
+  .ui-button.home-template-favorite { opacity: 1; }
+}
+.home-templates-empty .ui-button { margin-top: var(--space-6); }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-tab-body { animation: none; }
+  .filter-pill-highlight,
+  .home-template-preview canvas { transition: none; }
+}
+
+/* Narrow screens: the sidebar becomes two tabs across the top; the pills
+   scroll sideways instead of wrapping. */
+@media (max-width: 760px) {
+  /* Narrow screens: the top bar returns and the sidebar becomes two tabs
+     under it; the whole page scrolls as one. */
+  .projects-page:has(.home-layout) {
+    height: auto;
+    padding: var(--space-3) 0 0;
+  }
+  .home-layout {
+    display: block;
+    height: auto;
+    padding: 0 var(--space-3);
+  }
+  /* Logo on top, the two tabs side by side under it. */
+  .home-sidebar {
+    padding: var(--space-2) var(--space-1) var(--space-1);
+  }
+  .home-sidebar-brand {
+    min-height: 40px;
+    margin-bottom: var(--space-1);
+  }
+  .home-sidebar-items { flex-direction: row; }
+  .home-sidebar-item { flex: 1; justify-content: center; }
+  .home-sidebar-count { margin-left: 0; }
+  .home-layout .projects-page-content {
+    overflow: visible;
+    padding: var(--space-4) var(--space-2) var(--space-12);
+  }
+  .filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
+  }
+  .filter-pills::-webkit-scrollbar { display: none; }
+  .home-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+  .home-template-search { width: 100%; }
+}
+/* Phones: room under the projects grid for the floating Import / New buttons. */
+@media (max-width: 760px) {
+  .home-layout .projects-page-content { padding-bottom: calc(var(--space-16) * 3); }
+}
+
+/* ── Favourites: sticky filters, count tick ────────────────────────────── */
+.home-template-filters {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-index-raised);
+  margin: var(--space-3) calc(-1 * var(--space-2)) var(--space-4);
+  padding: var(--space-2);
+  background: var(--surface-workspace);
+}
+.home-template-filters .filter-pills {
+  margin: 0;
+}
+.filter-pill-count.is-ticked {
+  display: inline-block;
+  animation: count-pop var(--duration-settle) var(--ease-settle);
+}
+@media (prefers-reduced-motion: reduce) {
+  .filter-pill-count.is-ticked { animation: none; }
+}
+@media (max-width: 760px) {
+  .home-template-filters {
+    margin-block: var(--space-1) var(--space-2);
+  }
+  .home-template-filters .filter-pills {
+    margin-inline: calc(-1 * var(--space-2));
+  }
+}
+
+/* Template cards match the project cards: a white card with the preview
+   inset, the name and group below. */
+.home-template-card {
+  padding: var(--space-3);
+  background: var(--surface-panel);
+  border: var(--border-width-default) solid var(--border-default);
+  border-radius: var(--radius-panel);
+  transition: border-color var(--duration-hover) var(--ease-standard), box-shadow var(--duration-hover) var(--ease-standard);
+}
+.home-template-card:hover {
+  border-color: var(--border-hover);
+}
+.home-template-open { gap: 0; }
+.home-template-preview {
+  margin-bottom: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+.home-template-open:hover .home-template-preview {
+  box-shadow: none;
+}
+.home-template-name {
+  padding: var(--space-4) var(--space-1) var(--space-1);
+  font-size: var(--text-title-size);
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-template-group {
+  padding: 0 var(--space-1) var(--space-1);
+}
+/* The heart sits in the preview's corner, inside the card's padding. */
+.ui-button.home-template-favorite {
+  top: calc(var(--space-3) + var(--space-2));
+  right: calc(var(--space-3) + var(--space-2));
+}
+/* Five templates per row; fewer as the screen narrows. */
+.home-template-grid {
+  /* Self-fitting: as many cards as fit at 170px or wider, never more than
+     5 per row (each column is at least a fifth of the row). */
+  --template-columns-max: 5;
+  --template-gap: var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(max(170px, (100% - (var(--template-columns-max) - 1) * var(--template-gap)) / var(--template-columns-max)), 1fr));
+  gap: var(--space-5) var(--template-gap);
+}
+@media (max-width: 760px) {
+  .home-template-card { padding: var(--space-2); }
+  .home-template-name { padding-top: var(--space-3); font-size: var(--text-body-size); }
+  .ui-button.home-template-favorite {
+    top: calc(var(--space-2) + var(--space-2));
+    right: calc(var(--space-2) + var(--space-2));
+  }
+  .home-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+}
+/* The content area's top padding would leave a gap above the stuck filter
+   row (sticky offsets start inside the padding): pin it flush to the top. */
+.home-layout .home-template-filters {
+  top: calc(-1 * var(--space-5));
+  padding-top: var(--space-3);
+}
+@media (max-width: 760px) {
+  .home-layout .home-template-filters { top: 0; }
+}
+
+/* Home page headings: Projects and Templates share one row height (the
+   44px of the Projects buttons), so the titles sit at the same spot; the
+   template search matches the buttons' height. */
+@media (min-width: 761px) {
+  .home-layout .projects-page-heading { min-height: var(--button-height-lg); }
+  .home-template-search { min-height: var(--button-height-lg); }
+}
+
+/* Template filter pills, flat style: light grey with grey text, no border;
+   the selected pill a step darker with black text and icon. */
+.filter-pill {
+  border-color: transparent;
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+}
+.filter-pill:hover {
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.filter-pill[aria-pressed="true"] {
+  color: var(--text-primary);
+  background: transparent;
+}
+.filter-pill-highlight {
+  background: var(--surface-banner-action-hover);
+}
+
+/* ── Home sidebar: Templates row with a group list ─────────────────────── */
+.home-sidebar-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-control);
+  transition: background var(--duration-hover) var(--ease-standard);
+}
+.home-sidebar-row > .home-sidebar-item {
+  flex: 1;
+  min-width: 0;
+  padding-right: calc(var(--control-height-default) + var(--space-1));
+}
+/* The row's highlight lives on the row, so label and chevron read as one. */
+.home-sidebar-row[aria-current="page"] {
+  background: var(--surface-control);
+}
+.home-sidebar-row[aria-current="page"] > .home-sidebar-item,
+.home-sidebar-row.is-parent > .home-sidebar-item {
+  color: var(--text-primary);
+  background: transparent;
+}
+/* Like the editor's panel tabs: the selected item's label goes black, its
+   icon stays a mid grey. */
+.home-sidebar-item[aria-current="page"] .ui-icon,
+.home-sidebar-row[aria-current="page"] > .home-sidebar-item .ui-icon,
+.home-sidebar-row.is-parent > .home-sidebar-item .ui-icon {
+  color: var(--text-secondary);
+}
+.home-sidebar-toggle {
+  position: absolute;
+  right: var(--space-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height-default);
+  height: var(--control-height-default);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.home-sidebar-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+.home-sidebar-toggle .ui-icon {
+  transition: transform var(--duration-enter) var(--ease-enter);
+}
+.home-sidebar-toggle[aria-expanded="true"] .ui-icon {
+  transform: rotate(180deg);
+}
+/* The count moves left of the chevron. */
+.home-sidebar-row .home-sidebar-count {
+  margin-right: var(--space-1);
+}
+/* Group list: opens and closes by animating its height. */
+.home-sidebar-sublist {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--duration-enter) var(--ease-enter), opacity var(--duration-hover) var(--ease-standard);
+}
+.home-sidebar-sublist.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.home-sidebar-sublist > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-50);
+  min-height: 0;
+  overflow: hidden;
+  padding-left: calc(var(--space-3) + var(--icon-size-default) / 2);
+}
+.home-sidebar-sublist.is-open > div {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+.home-sidebar-subitem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-comfortable);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: var(--text-label-size);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--duration-hover) var(--ease-standard), color var(--duration-hover) var(--ease-standard);
+}
+.home-sidebar-subitem:hover {
+  background: var(--surface-hover-subtle);
+  color: var(--text-primary);
+}
+.home-sidebar-subitem[aria-current="page"] {
+  background: var(--surface-control);
+  color: var(--text-primary);
+  font-weight: var(--font-weight-medium);
+}
+.home-sidebar-subitem-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-sidebar-subitem .ui-icon { color: var(--favorite); }
+@media (prefers-reduced-motion: reduce) {
+  .home-sidebar-sublist,
+  .home-sidebar-toggle .ui-icon { transition: none; }
+}
+/* Phones: the sidebar is two tabs; the pills below do the filtering. */
+@media (max-width: 760px) {
+  .home-sidebar-group { flex: 1; display: flex; }
+  .home-sidebar-row { flex: 1; }
+  .home-sidebar-row > .home-sidebar-item { padding-right: var(--space-3); justify-content: center; }
+  .home-sidebar-toggle,
+  .home-sidebar-sublist { display: none; }
+  .home-sidebar-row .home-sidebar-count { margin-right: 0; }
+}
+
+/* Home content scrollbar: the gutter is always reserved, so switching
+   between Projects (no scrollbar) and Templates (scrollbar) never shifts
+   the content; a thin thumb on a transparent track, no background strip. */
+.home-layout .projects-page-content {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.home-layout .projects-page-content::-webkit-scrollbar {
+  width: 8px;
+  background: transparent;
+}
+.home-layout .projects-page-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+.home-layout .projects-page-content::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: var(--radius-pill);
+}
+
+.home-sidebar-subitem .ui-icon { color: inherit; }
+@media (max-width: 760px) {
+  .home-sidebar-item { gap: var(--space-1); padding-inline: var(--space-2); font-size: var(--text-label-size); }
+}
+/* Phones have no group list, so Templates stays highlighted for any group. */
+@media (max-width: 760px) {
+  .home-sidebar-row.is-parent { background: var(--surface-control); }
+}
+
+/* Frame picker: the Background-type segmented control (grey track, sliding
+   white highlight), with each option's frame shape stacked over its ratio. */
+.choices--frame {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.choices--frame .choice-option {
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) 0;
+  font-size: var(--text-caption-size);
+}
+.choices--frame .choice-option i {
+  display: block;
+  /* Fixed-height box so all labels share one baseline. */
+  border: var(--border-width-default) solid currentColor;
+  border-radius: var(--radius-detail);
+  opacity: 0.7;
+}
+.choices--frame .choice-option[aria-pressed="true"] i {
+  opacity: 1;
+}
+
+/* Home page template preview: the template plays large before a project is
+   made; "Use this template" is the one action that creates it. */
+/* The dialog hugs the preview: the stage sets its width and the bar below
+   follows it. Close floats just outside the top-right corner, on the
+   backdrop, so the dialog keeps room for it on both sides (staying centred). */
+dialog.template-preview-dialog {
+  --modal-padding: var(--space-4);
+  --preview-close-gap: var(--space-3);
+  --preview-side-room: calc(var(--modal-padding) + var(--preview-close-gap) + var(--control-size-close) + var(--space-4));
+  width: fit-content;
+  max-width: none;
+  padding: var(--modal-padding);
+  box-shadow: none;
+  overflow: visible;
+}
+.template-preview { display: grid; gap: var(--space-4); }
+.template-preview-stage {
+  position: relative;
+  /* As large as the screen allows at the frame ratio, up to 848px wide. */
+  width: min(calc(100vw - 2 * var(--preview-side-room)), calc(64dvh * var(--ratio)), 848px);
+  aspect-ratio: var(--ratio);
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+}
+.template-preview-stage canvas { display: block; width: 100%; height: 100%; }
+.template-preview-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-label-size);
+}
+.template-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  /* Never widens the dialog: it takes the stage's width, and the actions
+     wrap under the name when a tall frame leaves too little room. */
+  flex-wrap: wrap;
+  width: 0;
+  min-width: 100%;
+  padding: 0 0 0 var(--space-1);
+}
+.template-preview-title { display: grid; gap: var(--space-0-50, 2px); min-width: 0; }
+.template-preview-title h2 {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.template-preview-title span { color: var(--text-secondary); font-size: var(--text-label-size); }
+.template-preview-actions { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
+.template-preview-steps { display: flex; gap: var(--space-1); }
+/* Enter hint inside the main button: a faint key cap on the dark fill. */
+.template-preview-use {
+  gap: var(--space-2);
+  /* Text side 16px; the key cap side 12px, close to the cap's ~13px inset
+     from the top and bottom, so the cap sits evenly in the corner and both
+     sides read as the same margin. */
+  padding-inline: var(--space-4) var(--space-3);
+}
+.template-preview-use kbd {
+  min-width: 0;
+  padding: var(--space-0-50) var(--space-1);
+  font-family: inherit;
+  font-size: var(--text-caption-size);
+  line-height: 1.2;
+  color: inherit;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  border: 0;
+  border-radius: var(--radius-small);
+}
+.template-preview-prev .ui-icon { transform: rotate(90deg); }
+.template-preview-next .ui-icon { transform: rotate(-90deg); }
+/* Liked: just the red heart, no pink background (unlike the grid cards'
+   chip, which needs it over the thumbnail). Hover keeps the usual grey. */
+.ui-button.template-preview-favorite.is-favorite { color: var(--favorite); }
+.ui-button.template-preview-favorite.is-favorite:hover { color: var(--favorite-strong); }
+/* Close: a white round chip just right of the dialog's top edge. */
+:root .template-preview-dialog .ui-button.modal-close-floating {
+  top: 0;
+  right: auto;
+  left: calc(100% + var(--preview-close-gap));
+  border-radius: 50%;
+  background: var(--surface-panel);
+}
+:root .template-preview-dialog .ui-button.modal-close-floating:hover { background: var(--surface-control); }
+@media (max-width: 760px) {
+  /* No room at the side on phones: close sits above the top-right corner,
+     and the dialog shifts down to keep the pair centred. */
+  dialog.template-preview-dialog {
+    --preview-side-room: calc(var(--modal-padding) + var(--space-4));
+    transform: translateY(calc((var(--control-size-close) + var(--preview-close-gap)) / 2));
+  }
+  .template-preview-stage { width: min(calc(100vw - 2 * var(--preview-side-room)), calc(58dvh * var(--ratio))); }
+  :root .template-preview-dialog .ui-button.modal-close-floating {
+    top: calc(-1 * (var(--control-size-close) + var(--preview-close-gap)));
+    left: auto;
+    right: 0;
+  }
+  .template-preview-bar { flex-wrap: wrap; padding: 0; }
+  .template-preview-actions { width: 100%; }
+  .template-preview-actions > .ui-button:last-child { flex: 1; }
 }

@@ -3,10 +3,21 @@ import Button from "./Button.jsx";
 import Brand from "./Brand.jsx";
 import Modal from "./Modal.jsx";
 import Icon, { IconButton } from "./Icon.jsx";
-import { ratios } from "../engine/model.js";
+import { groups, ratios } from "../engine/model.js";
 import { prepareMedia } from "../engine/renderer.js";
 import { draw, prepareRenderer } from "../engine/renderEngine.js";
 import { PROJECT_STORAGE_LIMIT } from "../engine/projectLibrary.js";
+import TemplatesView, { popHeart } from "./TemplatesView.jsx";
+import { groupLabel } from "./Gallery.jsx";
+import { useFavorites } from "../engine/favorites.js";
+
+const GROUPS_OPEN = "kinet-home-template-groups-open";
+const templateCount = groups.reduce((sum, g) => sum + g.items.length, 0);
+
+const HOME_TABS = [
+  { value: "projects", label: "Projects", icon: "folder" },
+  { value: "templates", label: "Templates", icon: "grid" },
+];
 
 function StorageWarning() {
   return <span className="storage-warning">
@@ -43,7 +54,50 @@ function edited(date) {
   const days = Math.floor(hours / 24);
   return `Edited ${days} ${days === 1 ? "day" : "days"} ago`;
 }
-export default function ProjectsPage({ records, currentId, busy, error, onDismissError, onNew, onImport, onOpen, onRename, onDuplicate, onDelete, onDownload }) {
+// tab ("projects" | "templates") and filter ("all", "favorites" or a group)
+// come from the page address; onNavigate(route) moves to another page.
+export default function ProjectsPage({ records, currentId, busy, error, onDismissError, onNew, onImport, onOpen, onRename, onDuplicate, onDelete, onDownload, onUseTemplate, tab, filter, onNavigate }) {
+  const setTab = (value) => onNavigate(value === "templates" ? { page: "templates", filter: "all" } : { page: "projects" });
+  const setFilter = (value) => onNavigate({ page: "templates", filter: value });
+  // Whether the Templates row's group list is open (remembered).
+  const isGroup = tab === "templates" && filter !== "all" && filter !== "favorites";
+  const [groupsOpen, setGroupsOpenState] = useState(() => {
+    try {
+      const saved = localStorage.getItem(GROUPS_OPEN);
+      return saved === null ? isGroup : saved === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setGroupsOpen = (open) => {
+    setGroupsOpenState(open);
+    try { localStorage.setItem(GROUPS_OPEN, open ? "1" : "0"); } catch { /* storage unavailable */ }
+  };
+  // Landing on a group's page (sidebar, pill, link or Back) opens the list,
+  // so you can see where you are.
+  useEffect(() => {
+    if (isGroup && !groupsOpen) setGroupsOpen(true);
+  }, [isGroup, filter]);
+  const favorites = useFavorites();
+  // After a card's heart pops, the sidebar's Favourites item answers a beat
+  // later with its own heart pop, and its count ticks up then.
+  const favoritesItem = useRef(null);
+  const [pendingFavorites, setPendingFavorites] = useState(0);
+  const timers = useRef([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const answerFavorite = () => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setPendingFavorites((n) => n + 1);
+    timers.current.push(setTimeout(() => {
+      setPendingFavorites((n) => Math.max(0, n - 1));
+      const item = favoritesItem.current;
+      if (!item) return;
+      popHeart(item, { ring: false });
+    }, 320));
+  };
+  const showTemplates = (value) => setFilter(value);
+  const templateGroups = groups.map((g) => ({ value: g.name, label: groupLabel(g.name), count: g.items.length }));
+  const onFavorites = tab === "templates" && filter === "favorites";
   const [action, setAction] = useState(null), [name, setName] = useState("");
   const [working, setWorking] = useState(false), [actionError, setActionError] = useState("");
   const pageRef = useRef(null);
@@ -86,8 +140,81 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
   };
   const begin = (type, record) => { setAction({ type, record }); setName(record.project.name); setActionError(""); };
   return <main className="projects-page" ref={pageRef}>
-    <header className="topbar projects-page-topbar"><Brand /></header>
-    <div className="projects-page-content">
+    <div className="home-layout">
+    <nav className="home-sidebar" aria-label="Home">
+      <div className="home-sidebar-brand"><Brand /></div>
+      <div className="home-sidebar-items">
+      {HOME_TABS.map((item) => item.value === "projects" ? (
+        <button
+          type="button"
+          key={item.value}
+          className="home-sidebar-item"
+          aria-current={tab === item.value ? "page" : undefined}
+          onClick={() => setTab(item.value)}
+        >
+          <Icon name={item.icon} />
+          {item.label}
+          <span className="home-sidebar-count">{records.length}</span>
+        </button>
+      ) : (
+        <div key={item.value} className="home-sidebar-group">
+          {/* Templates: the row opens All templates; its chevron only shows or
+              hides the group list underneath. */}
+          <div
+            className={`home-sidebar-row${tab === "templates" && filter !== "all" && !onFavorites ? " is-parent" : ""}`}
+            aria-current={tab === "templates" && filter === "all" ? "page" : undefined}
+          >
+            <button type="button" className="home-sidebar-item" onClick={() => showTemplates("all")}>
+              <Icon name={item.icon} />
+              {item.label}
+              <span className="home-sidebar-count">{templateCount}</span>
+            </button>
+            <button
+              type="button"
+              className="home-sidebar-toggle"
+              aria-expanded={groupsOpen}
+              aria-controls="home-template-groups"
+              aria-label={groupsOpen ? "Hide template groups" : "Show template groups"}
+              onClick={() => setGroupsOpen(!groupsOpen)}
+            >
+              <Icon name="chevron" size="var(--icon-size-small)" />
+            </button>
+          </div>
+          <div id="home-template-groups" className={`home-sidebar-sublist${groupsOpen ? " is-open" : ""}`} inert={!groupsOpen}>
+            <div>
+              {templateGroups.map((group) => (
+                <button
+                  type="button"
+                  key={group.value}
+                  className="home-sidebar-subitem"
+                  aria-current={tab === "templates" && filter === group.value ? "page" : undefined}
+                  onClick={() => showTemplates(group.value)}
+                >
+                  <span className="home-sidebar-subitem-label">{group.label}</span>
+                  <span className="home-sidebar-count">{group.count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+      {/* Favourites: its own top-level item, opening the Templates page
+          filtered to the hearted templates. */}
+      <button
+        ref={favoritesItem}
+        type="button"
+        className="home-sidebar-item home-sidebar-favorites"
+        aria-current={onFavorites ? "page" : undefined}
+        onClick={() => showTemplates("favorites")}
+      >
+        <Icon name="heart" />
+        Favourites
+        <span className="home-sidebar-count">{Math.max(0, favorites.length - pendingFavorites)}</span>
+      </button>
+      </div>
+    </nav>
+    <div key={tab} className="projects-page-content home-tab-body">
+      {tab === "templates" ? <TemplatesView busy={busy} onUse={onUseTemplate} filter={filter} onFilter={setFilter} onFavoriteAdded={answerFavorite} /> : <>
       <div className="projects-page-heading">
         <h1>Projects <span>{records.length}</span></h1>
         <div className="projects-page-actions">
@@ -123,6 +250,8 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
             </details>
           </div>
         </article>)}</div>}
+      </>}
+    </div>
     </div>
     {action && <Modal className="project-action-dialog" title={action.type === "delete" ? "Delete project?" : action.type === "download" ? "Save project file?" : "Rename project"} closeDisabled={working} onClose={() => setAction(null)}>
       {action.type === "delete" ? <p className="modal-description">Delete “{action.record.project.name}” from this browser? This cannot be undone. Download a project file first if you want to keep a backup.</p> : action.type === "download" ? <p className="modal-description">Download “{action.record.project.name}” with its images and settings so you can open it later.</p> :

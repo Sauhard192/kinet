@@ -72,7 +72,7 @@ export async function renderNativeVideo(project, summary, config, onProgress, si
     for (let index = 0; index < total; index++) {
       signal?.throwIfAborted();
       const timestamp = index / summary.fps;
-      draw(ctx, summary.width, summary.height, project, timestamp % project.duration);
+      draw(ctx, summary.width, summary.height, project, timestamp % project.duration, { supersample: 2 });
       // Await backpressure so raw frames cannot accumulate without a bound.
       await waitFor(source.add(timestamp, Math.min(1 / summary.fps, summary.duration - timestamp)), signal);
       if (performance.now() - lastYield >= 50 || index === total - 1) {

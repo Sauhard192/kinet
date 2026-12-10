@@ -1,14 +1,15 @@
 import TransitionControls from "./TransitionControls.jsx";
-import { PanelHeading, AccordionHeading, SelectableCard, SegmentedControl } from "./UI.jsx";
+import { PanelHeading, AccordionHeading, SegmentedControl } from "./UI.jsx";
 import Button from "./Button.jsx";
-import MediaCount from "./MediaCount.jsx";
 import ColorField from "./ColorField.jsx";
+import LogoControls from "./LogoControls.jsx";
 import { getTemplateControls, templatePanels, panelWithoutRatio, panelWithoutZoom } from "../engine/controls.js";
-import PropertyControl, { useNote } from "./PropertyControl.jsx";
+import PropertyControl from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
 const isoTemplates = new Set(["Iso Cascade", "Iso Focus", "Iso Orbit"]);
 import { usesThree } from "../engine/layout3d.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
+import OverlayScrollbar from "./OverlayScrollbar.jsx";
 import {
   ratios,
   groups,
@@ -16,9 +17,11 @@ import {
   resetTemplate,
   resetTemplateProperties,
   templatePropertiesAtDefaults,
+  resetCardSettings,
+  cardSettingsAtDefaults,
+  cardSettingKeys,
   resetPosition,
   positionAtDefaults,
-  moveMedia,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
 const gridTemplates = new Set(
@@ -78,149 +81,34 @@ export default function Properties({
   project,
   change,
   setting,
-  onMedia,
   onBackground,
-  selected,
-  onSelect,
-  // Slot of the card under the mouse on the canvas: its row lights up.
-  linkedSlot = -1,
-  // Reports the hovered row, so the canvas can fade the other cards.
-  onListSlot = () => {},
+  onLogo,
+  onMarginPreview,
   onClose,
   notify,
 }) {
-  // A row can disappear mid-hover (panel closed); never leave cards faded.
-  useEffect(() => () => onListSlot(-1), []);
-  // Image count field messages live here: the field remounts on every change.
-  const [countError, setCountError] = useState("");
-  const [countNote, setCountNote] = useNote();
-  const countStatus = (status) => {
-    setCountError(status?.error || "");
-    setCountNote(status?.note || "");
-  };
-  const [drag, setDrag] = useState(null);
-  const [insertion, setInsertion] = useState(null);
-  const [announcement, setAnnouncement] = useState("");
-  const panelRef = useRef(null),
-    listRef = useRef(null);
-  const dragRef = useRef(null),
-    insertionRef = useRef(null),
-    pointerY = useRef(null);
-  const keyboardDrag = useRef(false);
-  const preview = (position) => {
-    insertionRef.current = position;
-    setInsertion(position);
-  };
-  const cancelDrag = () => {
-    dragRef.current = null;
-    pointerY.current = null;
-    keyboardDrag.current = false;
-    setDrag(null);
-    preview(null);
-  };
-  const targetAt = (y) => {
-    const cards = [...listRef.current.querySelectorAll(".media-slot")];
-    const index = cards.findIndex((card) => {
-      const box = card.getBoundingClientRect();
-      return y < box.top + box.height / 2;
-    });
-    preview(index < 0 ? cards.length : index);
-  };
-  const finishDrag = () => {
-    const from = dragRef.current,
-      boundary = insertionRef.current;
-    if (from === null || boundary === null) return cancelDrag();
-    const to = boundary > from ? boundary - 1 : boundary;
-    if (to !== from) {
-      change((p) => ({ ...p, media: moveMedia(p.media, from, to) }));
-      if (selected === from) onSelect(to);
-      else if (from < selected && selected <= to) onSelect(selected - 1);
-      else if (to <= selected && selected < from) onSelect(selected + 1);
-    }
-    setAnnouncement(`Slot ${from + 1} moved to position ${to + 1}.`);
-    const restoreFocus = keyboardDrag.current;
-    cancelDrag();
-    if (restoreFocus)
-      requestAnimationFrame(() =>
-        listRef.current?.querySelectorAll(".drag-handle")[to]?.focus(),
-      );
-  };
-  useEffect(() => {
-    if (drag === null) return;
-    let frame;
-    const tick = () => {
-      if (pointerY.current !== null && panelRef.current) {
-        const panel = panelRef.current,
-          box = panel.getBoundingClientRect();
-        const y = pointerY.current,
-          edge = 56;
-        const speed =
-          y < box.top + edge
-            ? -Math.min(10, (box.top + edge - y) / 5)
-            : y > box.bottom - edge
-              ? Math.min(10, (y - box.bottom + edge) / 5)
-              : 0;
-        if (speed) {
-          panel.scrollTop += speed;
-          targetAt(y);
-        }
-      }
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [drag]);
-  const handleReorderKey = (e, i) => {
-    if ([" ", "Enter", "ArrowUp", "ArrowDown", "Escape"].includes(e.key))
-      e.stopPropagation();
-    if (dragRef.current === null) {
-      if (e.key !== " " && e.key !== "Enter") return;
-      e.preventDefault();
-      keyboardDrag.current = true;
-      dragRef.current = i;
-      setDrag(i);
-      preview(i);
-      setAnnouncement(
-        `Picked up slot ${i + 1}. Use arrow keys to move, Enter to drop, Escape to cancel.`,
-      );
-      return;
-    }
-    if (!keyboardDrag.current) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      cancelDrag();
-      setAnnouncement("Reordering cancelled.");
-    } else if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      finishDrag();
-    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-      e.preventDefault();
-      const from = dragRef.current,
-        boundary = insertionRef.current;
-      const current = boundary > from ? boundary - 1 : boundary;
-      const to = Math.max(
-        0,
-        Math.min(project.count - 1, current + (e.key === "ArrowDown" ? 1 : -1)),
-      );
-      preview(to > from ? to + 1 : to);
-      setAnnouncement(`Drop position ${to + 1} of ${project.count}.`);
-      listRef.current
-        .querySelectorAll(".media-slot")
-        [to]?.scrollIntoView({ block: "nearest" });
-    } else if (e.key === "Tab") cancelDrag();
-  };
-  const dropGap = (position) => (
-    <div
-      aria-hidden="true"
-      className={`media-drop-gap${drag !== null && insertion === position && position !== drag && position !== drag + 1 ? " active" : ""}`}
-    />
-  );
+  const panelRef = useRef(null);
   const kind = templates.find((t) => t.name === project.template)?.kind;
   const ring = ["ring", "vertical"].includes(kind);
   const grid = ["wall", "grid", "flip", "pop"].includes(kind);
   const controls = getTemplateControls(project.template);
   const panel = templatePanels[project.template];
+  // Panel entries that apply right now (some only show for certain choices).
+  const panelEntries = (panel || []).filter((entry) => {
+    const rule = entry.when || entry[2];
+    return !rule || rule.values.includes(Math.round(project.settings[rule.key] ?? controls[rule.key].default));
+  });
+  // Card section controls: corner radius, card size, a card count where the
+  // template has one, and card ratio. Everything else stays in Properties.
+  const isCardEntry = (entry) => Array.isArray(entry) && cardSettingKeys.has(entry[0]);
+  const cardSliders = panel
+    ? [["radius"], ...panelEntries.filter(isCardEntry)]
+    : [
+        ["radius"],
+        project.template !== "Iso Orbit" && ["cardSize"],
+        project.template === "Cards Spiral" && ["spiralCardCount"],
+      ].filter(Boolean);
+  const showCardRatio = !(panel && panelWithoutRatio.has(project.template));
   const slider = (key, label) => (
     <PropertyControl
       key={`${project.template}-${key}`}
@@ -233,214 +121,36 @@ export default function Properties({
   return (
     <aside
       ref={panelRef}
-      className="properties panel"
+      className="properties panel has-overlay-scrollbar"
       aria-label="Showcase properties"
-      onDragOver={(e) => {
-        if (dragRef.current === null) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-        pointerY.current = e.clientY;
-        targetAt(e.clientY);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) {
-          pointerY.current = null;
-          preview(null);
-        }
-      }}
-      onDrop={(e) => {
-        if (dragRef.current === null) return;
-        e.preventDefault();
-        finishDrag();
-      }}
     >
+      <OverlayScrollbar scrollRef={panelRef} />
       <PanelHeading title="Properties" onClose={onClose} />
       <Section title="FRAME">
-        <div className="frame-options">
-          {Object.entries(ratios).map(([name, ratio]) => (
-            <Button
-              key={name}
-              title={`Frame ${name}`}
-              aria-label={`Frame ${name}`}
-              className={project.ratio === name ? "active" : ""}
-              aria-pressed={project.ratio === name}
-              onClick={() => change((p) => ({ ...p, ratio: name }))}
-            >
-              <i
-                style={{
-                  width: `calc(var(--icon-size-frame) * ${Math.min(1, ratio)})`,
-                  height: `calc(var(--icon-size-frame) * ${Math.min(1, 1 / ratio)})`,
-                }}
-              />
-              <span>{name}</span>
-            </Button>
-          ))}
-        </div>
-      </Section>
-      <Section title={`MEDIA · ${project.count} SLOTS`} collapsible storageName="Media"
-        onDragOver={(e)=> { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect="copy"; } }}
-        onDrop={(e)=> { if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); onMedia("bulk",e.dataTransfer.files); } }}>
-        <Button variant="secondary" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
-        <div className="media-count">
-          <span>Number of images</span>
-          <div className="media-count-controls">
-            <IconButton name="minus" size="sm" variant="secondary"
-              label="Fewer images"
-              disabled={project.count <= 1}
-              onClick={() => change((p) => ({ ...p, count: p.count - 1 }))}
-            />
-            <MediaCount
-              key={`${project.id}:${project.template}:${project.count}`}
-              value={project.count}
-              onStatus={countStatus}
-              describedBy={countError || countNote ? "media-count-hint" : undefined}
-              onCommit={(count) => {
-                change((p) => ({ ...p, count }));
-                if (selected >= count) onSelect(-1);
-              }}
-            />
-            <IconButton name="plus" size="sm" variant="secondary"
-              label="More images"
-              disabled={project.count >= 24}
-              onClick={() =>
-                change((p) => ({
-                  ...p,
-                  count: p.count + 1,
-                  media: p.media,
-                }))
-              }
-            />
-            {/* Message sits right under the count box, centred on the group. */}
-            {(countError || countNote) && (
-              <p
-                id="media-count-hint"
-                className={`control-hint text-helper media-count-hint${countError ? " control-hint--error" : ""}`}
-                role={countError ? "alert" : undefined}
-              >
-                {countError || countNote}
-              </p>
-            )}
-          </div>
-        </div>
-        <p className="sr-only" id="media-reorder-help">
-          Press Space or Enter to pick up a slot, arrow keys to move, Enter to
-          drop, and Escape to cancel.
-        </p>
-        <div className="sr-only" role="status" aria-live="polite">
-          {announcement}
-        </div>
-        <div className="media-list" ref={listRef}>
-          {Array.from({ length: project.count }, (_, i) => (
-            <React.Fragment key={i}>
-              {dropGap(i)}
-              <SelectableCard
-                onMouseEnter={() => onListSlot(i)}
-                onMouseLeave={() => onListSlot(-1)}
-                onFocus={() => onListSlot(i)}
-                onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) onListSlot(-1); }}
-                selected={selected === i}
-                className={`media-slot${drag === i ? " is-dragging" : ""}${linkedSlot === i ? " is-linked" : ""}`}
-                onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes("Files"))
-                    e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  if (e.dataTransfer.files.length) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    onMedia(i, e.dataTransfer.files);
-                  }
-                }}
-              >
-                <Button
-                  className="drag-handle"
-                  title="Drag to reorder"
-                  aria-label={`Reorder slot ${i + 1}`}
-                  aria-describedby="media-reorder-help"
-                  aria-pressed={drag === i}
-                  draggable
-                  onDragStart={(e) => {
-                    keyboardDrag.current = false;
-                    dragRef.current = i;
-                    setDrag(i);
-                    preview(i);
-                    e.dataTransfer.effectAllowed = "move";
-                    e.dataTransfer.setData("text/plain", String(i));
-                    e.dataTransfer.setDragImage(
-                      e.currentTarget.closest(".media-slot"),
-                      24,
-                      24,
-                    );
+        {/* Same segmented control as Background type: a grey track with a
+            white highlight that slides; each option shows its frame shape. */}
+        <SegmentedControl
+          label="Frame ratio"
+          className="choices--frame"
+          items={Object.entries(ratios).map(([name, ratio]) => ({
+            value: name,
+            ariaLabel: `Frame ${name}`,
+            label: (
+              <>
+                <i
+                  aria-hidden="true"
+                  style={{
+                    width: `calc(var(--icon-size-frame) * ${Math.min(1, ratio)})`,
+                    height: `calc(var(--icon-size-frame) * ${Math.min(1, 1 / ratio)})`,
                   }}
-                  onDragEnd={cancelDrag}
-                  onKeyDown={(e) => handleReorderKey(e, i)}
-                >
-                  <Icon name="drag" size="var(--icon-size-small)" />
-                </Button>
-                <Button
-                  className="media-thumb"
-                  aria-label={`Upload media to slot ${i + 1}`}
-                  onClick={() => onMedia(i)}
-                >
-                  {project.media[i]?.src ? (
-                    <img src={project.media[i].src} alt="" draggable={false} />
-                  ) : (
-                    <Icon name="plus" size="var(--icon-size-default)" />
-                  )}
-                </Button>
-                <Button
-                  className="slot-info"
-                  onClick={() => onSelect(selected === i ? -1 : i)}
-                >
-                  <strong>Slot {i + 1}</strong>
-                  <span>
-                    {project.media[i]?.name || "Drop or click to add"}
-                  </span>
-                </Button>
-                {project.media[i] && (
-                  <Button
-                    className="remove-media"
-                    aria-label={`Clear slot ${i + 1}`}
-                    onClick={() =>
-                      change((p) => ({
-                        ...p,
-                        media: p.media.map((m, j) => (j === i ? null : m)),
-                      }))
-                    }
-                  >
-                    <Icon name="close" />
-                  </Button>
-                )}
-                {!project.media[i] && (
-                  <IconButton
-                    className="remove-media"
-                    name="trash"
-                    label={`Delete slot ${i + 1}`}
-                    disabled={project.count <= 1}
-                    onClick={() => {
-                      change((p) => ({
-                        ...p,
-                        media: moveMedia(p.media, i, p.count - 1),
-                        count: p.count - 1,
-                      }));
-                      if (selected === i) onSelect(-1);
-                      else if (selected > i && selected < project.count) onSelect(selected - 1);
-                      setAnnouncement(`Slot ${i + 1} deleted.`);
-                    }}
-                  />
-                )}
-              </SelectableCard>
-            </React.Fragment>
-          ))}
-          {dropGap(project.count)}
-        </div>
-        <Button variant="secondary" className="subtle-button full"
-          onClick={() =>
-            change((p) => ({ ...p, media: p.media.map(() => null) }))
-          }
-        >
-          Clear images
-        </Button>
+                />
+                <span>{name}</span>
+              </>
+            ),
+          }))}
+          value={project.ratio}
+          onChange={(name) => change((p) => ({ ...p, ratio: name }))}
+        />
       </Section>
       <Section title="Loop Duration">
         <SegmentedControl
@@ -496,6 +206,25 @@ export default function Properties({
         )}
       </Section>
       <Section
+        title="Logo"
+        collapsible
+        actions={project.logo && (
+          <IconButton
+            name="trash"
+            size="sm"
+            className="section-action"
+            iconSize="var(--icon-size-default)"
+            label="Remove logo"
+            onClick={() => {
+              change((p) => ({ ...p, logo: null }));
+              notify("Logo removed");
+            }}
+          />
+        )}
+      >
+        <LogoControls logo={project.logo} change={change} onLogo={onLogo} onMarginPreview={onMarginPreview} />
+      </Section>
+      <Section
         title="Position"
         collapsible
         initialOpen={false}
@@ -519,6 +248,39 @@ export default function Properties({
         {slider("y")}
       </Section>
       <Section
+        title="Card"
+        collapsible
+        actions={
+          <IconButton
+            name="reset"
+            size="sm"
+            className="section-action"
+            iconSize="var(--icon-size-default)"
+            label="Reset to defaults"
+            aria-label="Reset card settings to defaults"
+            disabled={cardSettingsAtDefaults(project)}
+            onClick={() => {
+              change((p) => resetCardSettings(p));
+              notify("Card settings reset");
+            }}
+          />
+        }
+      >
+        {cardSliders.map(([key, label]) => (
+          <React.Fragment key={key}>{slider(key, label || undefined)}</React.Fragment>
+        ))}
+        {showCardRatio && <>
+          <div className="control-label text-label">Card ratio</div>
+          <SegmentedControl
+            scrollable
+            label="Card ratio"
+            values={["Auto", "Frame", "1:1", "4:3", "3:4", "4:5", "16:9", "9:16"]}
+            value={project.cardRatio}
+            onChange={(v) => change((p) => ({ ...p, cardRatio: v }))}
+          />
+        </>}
+      </Section>
+      <Section
         title="Properties"
         collapsible
         className="property-section controls-section"
@@ -540,18 +302,13 @@ export default function Properties({
       >
         {panel ? <>
           {!panelWithoutZoom.has(project.template) && slider("zoom")}
-          {slider("radius")}
-          {panel.filter((entry) => {
-            const rule = entry.when || entry[2];
-            return !rule || rule.values.includes(Math.round(project.settings[rule.key] ?? controls[rule.key].default));
-          }).map((entry) => entry.choice ? <div key={entry.choice}>
+          {panelEntries.filter((entry) => !isCardEntry(entry)).map((entry) => entry.choice ? <div key={entry.choice}>
             <div className="control-label text-label">{entry.label}</div>
             <SegmentedControl scrollable label={entry.label} items={entry.options.map(([value, label]) => ({ value, label }))} value={Math.round(project.settings[entry.choice] ?? controls[entry.choice].default)} onChange={(v) => change((p) => ({...p, settings: {...p.settings, [entry.choice]: v}}))} />
           </div> : slider(entry[0], entry[1] || undefined))}
         </> : <>
         {slider("zoom")}
         {!usesThree(project) && !isoTemplates.has(project.template) && slider("padding")}
-        {slider("radius")}
         {project.template === "Ring Orbit" && <>
           <div className="control-label text-label">Direction</div>
           <SegmentedControl compact label="Direction" items={[{value: 0, label: "Left → right"}, {value: 1, label: "Right → left"}]} value={Math.round(project.settings.orbitDirection ?? 0)} onChange={(orbitDirection) => change((p) => ({...p, settings: {...p.settings, orbitDirection}}))} />
@@ -563,7 +320,6 @@ export default function Properties({
         {project.template === "Globe Gallery" && <>{slider("rowTilt")}{slider("globeSize")}</>}
         {project.template === "Cylinder Roll" && slider("cylinderSize")}
         {project.template === "Curved Parallax" && <>{slider("scatter")}{slider("sizeVar")}{slider("parallax")}{slider("fade", "Back fade")}</>}
-        {project.template !== "Iso Orbit" && slider("cardSize")}
         {isoTemplates.has(project.template) && project.template !== "Iso Orbit" && <>
           {slider("isoTilt")}
           {slider("isoSpacing")}
@@ -591,7 +347,6 @@ export default function Properties({
         {project.template === "Carousel Flow" && slider("sizeContrast")}
         {project.template === "Cards Spiral" && <>
           {slider("spiralTurns")}
-          {slider("spiralCardCount")}
           {slider("spiralRadius")}
           {slider("fade", "Back fade")}
           {slider("perspective")}
@@ -608,16 +363,6 @@ export default function Properties({
         </>}
         
         
-        </>}
-        {!(panel && panelWithoutRatio.has(project.template)) && <>
-        <div className="control-label text-label">Card ratio</div>
-        <SegmentedControl
-          scrollable
-          label="Card ratio"
-          values={["Auto", "Frame", "1:1", "4:3", "3:4", "4:5", "16:9", "9:16"]}
-          value={project.cardRatio}
-          onChange={(v) => change((p) => ({ ...p, cardRatio: v }))}
-        />
         </>}
       </Section>
       <Section title="SHADOW">

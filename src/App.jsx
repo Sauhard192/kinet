@@ -1,4 +1,5 @@
 import { importImages, uploadSlots } from "./engine/mediaImport.js";
+import { newLogo } from "./engine/logo.js";
 import Button from "./components/Button.jsx";
 import HoverTooltip from "./components/HoverTooltip.jsx";
 import Brand from "./components/Brand.jsx";
@@ -6,7 +7,8 @@ import ProjectsPage from "./components/ProjectsPage.jsx";
 import { libraryInitialized, markLibraryInitialized, listProjects, putProject, removeProject, activeProjectId, setActiveProjectId, projectBytes, PROJECT_STORAGE_LIMIT } from "./engine/projectLibrary.js";
 import { normalizeControlValue } from "./engine/controls.js";
 import React, { useEffect, useRef, useState } from "react";
-import Gallery from "./components/Gallery.jsx";
+import LeftPanel from "./components/LeftPanel.jsx";
+import { navigate, useRoute } from "./router.js";
 import TemplateSearch from "./components/TemplateSearch.jsx";
 import Properties from "./components/Properties.jsx";
 import Stage from "./components/Stage.jsx";
@@ -23,6 +25,14 @@ import { chooseSaveFile, writeSaveFile } from "./engine/saveFile.js";
 import ExportModal from "./components/ExportModal.jsx";
 const STORAGE = "kinet-local-project-v1";
 const RECENT_TEMPLATES = "kinet-recent-templates";
+const LEFT_TAB = "kinet-left-tab";
+function loadLeftTab() {
+  try {
+    return localStorage.getItem(LEFT_TAB) === "media" ? "media" : "templates";
+  } catch {
+    return "templates";
+  }
+}
 function loadRecentTemplates() {
   try {
     const list = JSON.parse(localStorage.getItem(RECENT_TEMPLATES));
@@ -62,6 +72,7 @@ function load() {
     return initialProject();
   }
 }
+const DRAFT_KEY = "kinet-template-draft";
 export default function App() {
   useEffect(() => {
     const root = document.documentElement;
@@ -85,9 +96,16 @@ export default function App() {
   useEffect(() => () => { uploadRun.current = null; }, []);
   const [project, setProject] = useState(load);
   const saveReturnModal = useRef(null);
-  const [view, setView] = useState("editor");
+  // The page comes from the address (see router.js): home or the editor.
+  const route = useRoute();
+  const view = route.page === "editor" ? "editor" : "projects";
   const [records, setRecords] = useState([]);
   const recordsRef = useRef([]), currentId = useRef(null);
+  // A new project (blank, or from a template) stays a draft, kept only in
+  // memory, until its first change: trying templates or opening New and
+  // leaving leaves nothing in the library.
+  // { id, project: the untouched start, template: name, or null for blank }.
+  const draft = useRef(null);
   const [libraryReady, setLibraryReady] = useState(false);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const [libraryError, setLibraryError] = useState("");
@@ -111,12 +129,19 @@ export default function App() {
   const playingRef = useRef(playing);
   playingRef.current = playing;
   const [selected, setSelected] = useState(-1),
+    // Editor-only: the logo is selected on the stage (handles, nudging).
+    [logoPicked, setLogoPicked] = useState(false),
+    // Editor-only: show the logo's margin edge while its Margin slider moves.
+    [marginPreview, setMarginPreview] = useState(false),
     // Editor-only hover links, never saved and never part of undo:
     // canvasSlot — slot of the card under the mouse (lights up its list row);
     // listSlot — slot hovered in the media list (fades the other cards).
     [canvasSlot, setCanvasSlot] = useState(-1),
     [listSlot, setListSlot] = useState(-1),
+    // Open panel on narrow screens: "templates", "media" or "properties".
     [panel, setPanel] = useState(null),
+    // Left panel tab on wide screens (remembered between visits).
+    [leftTab, setLeftTabState] = useState(loadLeftTab),
     [modal, setModal] = useState(null),
     [toast, setToast] = useState(""),
     [saved, setSaved] = useState(true),
@@ -125,13 +150,29 @@ export default function App() {
     fileRef = useRef(null),
     importRef = useRef(null),
     uploadTarget = useRef(0),
-    toastTimer = useRef(null);
+    toastTimer = useRef(null),
+    marginTimer = useRef(null);
+  // Live slider moves show the margin edge at once; it lingers briefly after
+  // the slider settles (or a typed value lands) so the change can be seen.
+  const previewMargin = (live) => {
+    clearTimeout(marginTimer.current);
+    setMarginPreview(true);
+    if (!live) marginTimer.current = setTimeout(() => setMarginPreview(false), 700);
+  };
   // tone: "success" (default) or "error"; errors get a warning icon and role="alert".
   const notify = (message, tone = "success") => {
     setToast({ message, tone });
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 3500);
   };
+  const setLeftTab = (tab) => {
+    setLeftTabState(tab);
+    try { localStorage.setItem(LEFT_TAB, tab); } catch { /* storage unavailable */ }
+    // On narrow screens the open sheet follows the tab.
+    setPanel((open) => (open === "templates" || open === "media" ? tab : open));
+  };
+  // The tab shown: an open narrow-screen sheet decides, else the saved tab.
+  const shownTab = panel === "templates" || panel === "media" ? panel : leftTab;
   const change = (fn, commit = true) => {
     const next = rememberTemplate(
       typeof fn === "function" ? fn(projectRef.current) : fn,
@@ -226,7 +267,7 @@ export default function App() {
     setProject(next);
     history.current = [next]; historyIndex.current = 0;
     refreshHistory((n) => n + 1);
-    clock.current.time = 0; setSelected(-1); setPanel(null); setModal(null);
+    clock.current.time = 0; setSelected(-1); setLogoPicked(false); setPanel(null); setModal(null);
     setSaved(true);
   };
   useEffect(() => {
@@ -242,7 +283,7 @@ export default function App() {
         if (cancelled) return;
         if (!rows.length) {
           updateRecords([]); installProject(null, initialProject());
-          setView("projects"); setLibraryReady(true); return;
+          setLibraryReady(true); return;
         }
         const active = rows.find((row) => row.id === activeProjectId()) || [...rows].sort((a, b) => b.updatedAt - a.updatedAt)[0];
         updateRecords(rows);
@@ -258,6 +299,12 @@ export default function App() {
     if (!libraryReady) throw Error("Storage unavailable. Download your project to keep your changes.");
     if (!currentId.current) return;
     const id = currentId.current, next = projectRef.current;
+    if (draft.current?.id === id) {
+      // Unchanged (undo back to the start counts as unchanged): nothing to keep.
+      if (next === draft.current.project) { setSaved(true); return; }
+      draft.current = null;
+      sessionStorage.removeItem(DRAFT_KEY);
+    }
     const existing = recordsRef.current.find((row) => row.id === id);
     if (existing && JSON.stringify(existing.project) === JSON.stringify(next)) { setSaved(true); return; }
     await putProject(id, next);
@@ -292,7 +339,7 @@ export default function App() {
   };
   const showProjects = () => libraryAction(async () => {
     try { await persistCurrent(); } catch (err) { setLibraryError(err.message); }
-    setView("projects"); setModal(null); setPlaying(false);
+    navigate({ page: "projects" });
   });
   const openProject = (id) => libraryAction(async () => {
     if (id !== currentId.current) {
@@ -300,15 +347,74 @@ export default function App() {
       const row = recordsRef.current.find((item) => item.id === id);
       installProject(id, validateProject(row.project));
     }
-    setView("editor");
+    navigate({ page: "editor", projectId: id });
   });
   const addProject = async (next) => {
     await persistCurrent();
     const id = crypto.randomUUID();
     await putProject(id, next);
     updateRecords(await listProjects());
-    installProject(id, next); setView("editor");
+    installProject(id, next);
+    navigate({ page: "editor", projectId: id });
   };
+  // Start a new project as a draft (see `draft`): saved on its first change.
+  // template: a template name, or null for a blank project. The tab
+  // remembers the draft, so a refresh reopens the same one.
+  const startDraft = (template, id = crypto.randomUUID()) => {
+    const next = template ? switchTemplate(initialProject(), template) : initialProject();
+    draft.current = { id, project: next, template };
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ id, template })); } catch {}
+    installProject(id, next);
+  };
+  const startFromTemplate = async (template) => {
+    await persistCurrent();
+    startDraft(template);
+    navigate({ page: "editor", projectId: draft.current.id });
+  };
+  // Follow the address: Back / Forward, a refresh or a typed link. Leaving the
+  // editor saves first (as the Home button does); an editor address opens
+  // that project, or goes home if it no longer exists.
+  const shownPage = useRef(null);
+  useEffect(() => {
+    if (!libraryReady) return;
+    let cancelled = false;
+    (async () => {
+      if (route.page === "editor") {
+        if (route.projectId !== currentId.current) {
+          const row = recordsRef.current.find((item) => item.id === route.projectId);
+          let stored;
+          try { stored = JSON.parse(sessionStorage.getItem(DRAFT_KEY)); } catch {}
+          if (!row && stored?.id === route.projectId) {
+            // A refreshed (or reopened) draft: start it again, still unsaved.
+            try { await persistCurrent(); } catch (err) { setLibraryError(err.message); }
+            if (cancelled) return;
+            startDraft(stored.template, stored.id);
+            shownPage.current = route.page;
+            return;
+          }
+          if (!row) {
+            navigate({ page: "projects" }, { replace: true });
+            notify("Project not found. It may have been deleted, or it lives in another browser.", "error");
+            return;
+          }
+          try { await persistCurrent(); } catch (err) { setLibraryError(err.message); }
+          if (cancelled) return;
+          installProject(row.id, validateProject(row.project));
+        }
+      } else if (shownPage.current === "editor") {
+        try { await persistCurrent(); } catch (err) { setLibraryError(err.message); }
+        setModal(null); setPlaying(false);
+      }
+      shownPage.current = route.page;
+    })();
+    return () => { cancelled = true; };
+  }, [route, libraryReady]);
+  // The tab title names the page (also shown in the Back / Forward menus).
+  useEffect(() => {
+    document.title = view === "editor"
+      ? `${project.name || "Untitled showcase"} · kinet`
+      : route.page === "templates" ? "Templates · kinet" : "Projects · kinet";
+  }, [view, route.page, project.name]);
   const renameProject = async (id, name) => {
     const row = recordsRef.current.find((item) => item.id === id);
     await putProject(id, { ...(id === currentId.current ? projectRef.current : row.project), name });
@@ -383,6 +489,7 @@ export default function App() {
       if (e.key === "Escape") {
         setPanel(null);
         setSelected(-1);
+        setLogoPicked(false);
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
@@ -418,9 +525,15 @@ export default function App() {
       if (media.length) {
         const arr = replace ? Array(Math.max(base.count,media.length)).fill(null) : [...base.media];
         media.forEach((item,i)=> { if (base.media[slots[i]]) replaced++; arr[slots[i]]=item; });
-        stored = change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" } : {
-          ...base,media:arr,count:Math.max(base.count,...slots.slice(0,media.length).map((i)=>i+1)),
-        });
+        stored = change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" }
+          : target === "logo" ? { ...base,logo:base.logo ? { ...base.logo,src:media[0].src,name:media[0].name } : newLogo(media[0].src,media[0].name) }
+          : { ...base,media:arr,count:Math.max(base.count,...slots.slice(0,media.length).map((i)=>i+1)) });
+        // A logo needs no upload summary: it shows up on the stage at once.
+        if (target === "logo" && stored) {
+          setUpload(null);
+          notify(base.logo ? "Logo replaced" : "Logo added");
+          return;
+        }
       }
       // A batch that would overflow storage is rejected as a whole.
       setUpload({stage:"result", total, uploaded:stored ? media.length : 0, replaced:stored ? replaced : 0, replace, failures, skipped});
@@ -442,10 +555,10 @@ export default function App() {
     if (files) { readFiles(files,target); return; }
     pickerProject.current=projectRef.current;
     uploadTarget.current=target;
-    fileRef.current.multiple=target!=="background";
+    fileRef.current.multiple=target!=="background" && target!=="logo";
     fileRef.current.click();
   };
-  const createShowcase = () => libraryAction(() => addProject(initialProject()));
+  const createShowcase = () => libraryAction(() => startFromTemplate(null));
   const requestSaveProject = () => {
     saveReturnModal.current = modal;
     setModal("save-project");
@@ -453,14 +566,25 @@ export default function App() {
   const saveProject = () => downloadProject(projectRef.current);
   // Unsaved only means "not saved yet" while autosave is pending; with a
   // library error it means the save failed.
+  // An untouched template draft isn't saved, so it claims nothing.
+  const untouchedDraft = draft.current?.id === currentId.current && project === draft.current?.project;
   const saveStatus = saved ? "saved" : libraryError ? "error" : "saving";
   return (
-    <div className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}`}>
+    <div
+      className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}`}
+      // Images dragged into the editor bring up the Media tab, so they can be
+      // dropped straight onto a slot.
+      onDragEnter={(e) => {
+        if (view !== "projects" && e.dataTransfer.types.includes("Files") && shownTab !== "media") setLeftTab("media");
+      }}
+    >
       <HoverTooltip />
       {!libraryReady && !libraryError && <div className="library-loading" role="status">Opening your project…</div>}
       {view === "projects" ? <ProjectsPage records={records} currentId={currentId.current} onDismissError={() => setLibraryError("")}
         busy={libraryBusy || !libraryReady} error={libraryError}
         onNew={createShowcase} onImport={() => importRef.current.click()} onOpen={openProject}
+        tab={route.page === "templates" ? "templates" : "projects"} filter={route.filter || "all"} onNavigate={navigate}
+        onUseTemplate={(name) => libraryAction(() => startFromTemplate(name))}
         onRename={renameProject} onDelete={deleteProject} onDownload={downloadProject}
         onDuplicate={(id) => libraryAction(async () => {
           const row = recordsRef.current.find((item) => item.id === id);
@@ -511,7 +635,7 @@ export default function App() {
           }}
         />
         <div className="header-actions">
-          <span
+          {!untouchedDraft && <span
             className={`save-state save-state--${saveStatus}`}
             data-tooltip={
               saveStatus === "saved"
@@ -523,7 +647,7 @@ export default function App() {
           >
             <i />
             {saveStatus === "saved" ? "Saved locally" : saveStatus === "saving" ? "Saving…" : "Couldn’t save"}
-          </span>
+          </span>}
           <Button variant="secondary" className="save-button"
             aria-label="Save project file"
             title="Save project file"
@@ -548,11 +672,24 @@ export default function App() {
         </div>
       </header>
       {libraryError && !storageNoticeHidden && <div className="editor-storage-notice" role="alert"><span>{libraryError}</span> <Button onClick={saveProject}>Save project file</Button> <Button onClick={showProjects}>All projects</Button><IconButton name="close" label="Dismiss warning" onClick={() => setStorageNoticeHidden(true)} /></div>}
-      <Gallery
-        current={project.template}
-        onSelect={selectTemplate}
-        onOpenSearch={() => setModal("template-search")}
+      <LeftPanel
+        tab={shownTab}
+        onTab={setLeftTab}
         onClose={() => setPanel(null)}
+        templates={{
+          current: project.template,
+          onSelect: selectTemplate,
+          onOpenSearch: () => setModal("template-search"),
+        }}
+        media={{
+          project,
+          change,
+          onMedia: chooseMedia,
+          selected,
+          onSelect: setSelected,
+          linkedSlot: canvasSlot,
+          onListSlot: setListSlot,
+        }}
       />
       <main className="workspace" aria-label="Editor canvas">
         <Stage
@@ -560,7 +697,19 @@ export default function App() {
           projectRef={projectRef}
           clock={clock}
           canvasRef={canvasRef}
-          onSelect={setSelected}
+          onSelect={(slot) => { setSelected(slot); setLogoPicked(false); }}
+          logoPicked={logoPicked && !!project.logo}
+          showLogoMargin={marginPreview && !!project.logo}
+          onLogoPick={(picked) => { setLogoPicked(picked); if (picked) setSelected(-1); }}
+          onLogo={(update, commit) =>
+            change((p) => (p.logo ? { ...p, logo: { ...p.logo, ...update } } : p), commit)
+          }
+          onLogoReplace={() => chooseMedia("logo")}
+          onLogoRemove={() => {
+            change((p) => ({ ...p, logo: null }));
+            setLogoPicked(false);
+            notify("Logo removed");
+          }}
           focusSlot={listSlot < project.count ? listSlot : -1}
           onCanvasSlot={setCanvasSlot}
           onMove={(x, y, commit) =>
@@ -576,7 +725,16 @@ export default function App() {
               commit,
             )
           }
-          onMedia={chooseMedia}
+          onMedia={(slot, files) => {
+            // Replacing a card's image: show its slot in the Media tab too.
+            setSelected(slot);
+            setLeftTab("media");
+            chooseMedia(slot, files);
+          }}
+          onDropFiles={(files) => {
+            setLeftTab("media");
+            chooseMedia("bulk", files);
+          }}
         />
         <Timeline
           project={project}
@@ -591,12 +749,9 @@ export default function App() {
         project={project}
         change={change}
         setting={setting}
-        onMedia={chooseMedia}
         onBackground={() => chooseMedia("background")}
-        selected={selected}
-        onSelect={setSelected}
-        linkedSlot={canvasSlot}
-        onListSlot={setListSlot}
+        onLogo={(files) => chooseMedia("logo", files)}
+        onMarginPreview={previewMargin}
         onClose={() => setPanel(null)}
         notify={notify}
       />
@@ -608,6 +763,14 @@ export default function App() {
         >
           <Icon name={panel === "templates" ? "gridFilled" : "grid"} />
           Templates
+        </Button>
+        <Button
+          className={panel === "media" ? "active" : ""}
+          aria-pressed={panel === "media"}
+          onClick={() => setPanel(panel === "media" ? null : "media")}
+        >
+          <Icon name="image" />
+          Media
         </Button>
         <div className="mobile-history">
           <IconButton

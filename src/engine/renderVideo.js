@@ -58,7 +58,7 @@ export async function renderVideo(project, summary, onProgress, signal) {
         step = "rendering frame";
         frameNumber = first + offset + 1;
         draw(ctx, canvas.width, canvas.height, project,
-          ((first + offset) / summary.fps) % project.duration);
+          ((first + offset) / summary.fps) % project.duration, { supersample: 2 });
         step = "creating frame image";
         const image = await new Promise((resolve, reject) =>
           canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Could not render a video frame.")), "image/png"));

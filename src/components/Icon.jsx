@@ -10,6 +10,8 @@ const assets = {
   edit: "edit.svg",
   copy: "copy.svg",
   trash: "trash.svg",
+  heart: "heart.svg",
+  heartFilled: "heart-filled.svg",
   dotsHorizontal: "dots-horizontal.svg",
   save: "save-01.svg",
   check: "check-circle.svg",

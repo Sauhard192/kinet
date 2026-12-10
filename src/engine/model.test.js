@@ -9,6 +9,7 @@ import {
   switchTemplate,
   templateDefaults,
   resetTemplateProperties,
+  resetCardSettings,
   templatePropertiesAtDefaults,
   resetPosition,
   positionAtDefaults,
@@ -62,7 +63,7 @@ test("rejects malformed and unsupported projects", () => {
 });
 test("all template names are unique", () =>
   assert.equal(new Set(templates.map((t) => t.name)).size, templates.length));
-test("Properties reset restores template controls and card ratio only", () => {
+test("Properties reset restores template controls only", () => {
   const p = switchTemplate(initialProject(), "Iso Cascade");
   assert.ok(templatePropertiesAtDefaults(p));
   const defaults = templateDefaults("Iso Cascade");
@@ -80,7 +81,9 @@ test("Properties reset restores template controls and card ratio only", () => {
   assert.equal(reset.settings.zoom, defaults.settings.zoom);
   assert.equal(reset.settings.isoTilt, defaults.settings.isoTilt);
   assert.equal(reset.settings.isoMotion, defaults.settings.isoMotion);
-  assert.equal(reset.cardRatio, defaults.cardRatio);
+  // Card ratio belongs to the Card section now: its own reset restores it.
+  assert.equal(reset.cardRatio, edited.cardRatio);
+  assert.equal(resetCardSettings(edited).cardRatio, defaults.cardRatio);
   // Other sections (Position, Shadow, Background) and project-level values
   // are untouched.
   assert.deepEqual([reset.settings.x, reset.settings.y, reset.settings.shadowBlur, reset.settings.gradientAngle], [12, -5, 6, 90]);

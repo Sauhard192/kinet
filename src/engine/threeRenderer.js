@@ -244,10 +244,25 @@ function configure(width, height, project, time, options = {}) {
   camera.updateMatrixWorld(true);
   return layout;
 }
+// Supersampling: the GPU's own antialiasing takes only ~4 samples per pixel,
+// so near-flat card edges can still show steps. With `supersample` the scene
+// is drawn at up to that many times the size and shrunk onto the canvas,
+// within a pixel budget so large stages and 4K exports stay affordable.
+const SUPERSAMPLE_BUDGET = 9e6;
+function supersampleScale(width, height, wanted = 1) {
+  if (!(wanted > 1)) return 1;
+  const max = renderer.capabilities.maxTextureSize,
+    scale = Math.min(wanted, Math.sqrt(SUPERSAMPLE_BUDGET / (width * height)), max / width, max / height);
+  // Below ~1.25× the shrink blurs more than it smooths.
+  return scale >= 1.25 ? scale : 1;
+}
 export function renderThree(ctx, width, height, project, time, options = {}) {
   if (renderer.getContext().isContextLost())
     throw Error("WebGL context was lost. Reload the editor to resume.");
-  const layout = configure(width, height, project, time, options);
+  const scale = supersampleScale(width, height, options.supersample),
+    drawWidth = Math.round(width * scale),
+    drawHeight = Math.round(height * scale);
+  const layout = configure(drawWidth, drawHeight, project, time, options);
   render2d(
     ctx,
     width,
@@ -262,7 +277,7 @@ export function renderThree(ctx, width, height, project, time, options = {}) {
     if (shadowCanvas.width !== width) shadowCanvas.width = width;
     if (shadowCanvas.height !== height) shadowCanvas.height = height;
     shadowContext.clearRect(0,0,width,height);
-    shadowContext.drawImage(renderer.domElement,0,bufferHeight-height,width,height,0,0,width,height);
+    shadowContext.drawImage(renderer.domElement,0,bufferHeight-drawHeight,drawWidth,drawHeight,0,0,width,height);
     shadowContext.globalCompositeOperation = "source-in";
     shadowContext.fillStyle = shadow.color;
     shadowContext.fillRect(0,0,width,height);
@@ -273,18 +288,22 @@ export function renderThree(ctx, width, height, project, time, options = {}) {
     ctx.drawImage(shadowCanvas,shadow.x,shadow.y);
     ctx.restore();
   }
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
   ctx.drawImage(
     renderer.domElement,
     0,
-    bufferHeight - height,
-    width,
-    height,
+    bufferHeight - drawHeight,
+    drawWidth,
+    drawHeight,
     0,
     0,
     width,
     height,
   );
-  renderOverlay(ctx, width, height, project);
+  ctx.restore();
+  renderOverlay(ctx, width, height, project, time);
 }
 export function pickThree(width, height, project, time, x, y) {
   configure(width, height, project, time);
