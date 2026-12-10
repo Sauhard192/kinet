@@ -301,38 +301,31 @@ export default function MediaPanel({
                   {project.media[i]?.name || "Drop or click to add"}
                 </span>
               </Button>
-              {project.media[i] && (
-                <Button
-                  className="remove-media"
-                  aria-label={`Clear slot ${i + 1}`}
-                  onClick={() =>
-                    change((p) => ({
-                      ...p,
-                      media: p.media.map((m, j) => (j === i ? null : m)),
-                    }))
+              {/* One action per row: the trash removes the slot, image and all.
+                  The last slot can't go, so there it only clears the image. */}
+              <IconButton
+                className="remove-media"
+                name="trash"
+                label={project.count <= 1 ? `Clear slot ${i + 1}` : `Delete slot ${i + 1}`}
+                disabled={project.count <= 1 && !project.media[i]}
+                onClick={() => {
+                  if (project.count <= 1) {
+                    change((p) => ({ ...p, media: p.media.map((m, j) => (j === i ? null : m)) }));
+                    setAnnouncement(`Slot ${i + 1} cleared.`);
+                    return;
                   }
-                >
-                  <Icon name="close" />
-                </Button>
-              )}
-              {!project.media[i] && (
-                <IconButton
-                  className="remove-media"
-                  name="trash"
-                  label={`Delete slot ${i + 1}`}
-                  disabled={project.count <= 1}
-                  onClick={() => {
-                    change((p) => ({
-                      ...p,
-                      media: moveMedia(p.media, i, p.count - 1),
-                      count: p.count - 1,
-                    }));
-                    if (selected === i) onSelect(-1);
-                    else if (selected > i && selected < project.count) onSelect(selected - 1);
-                    setAnnouncement(`Slot ${i + 1} deleted.`);
-                  }}
-                />
-              )}
+                  change((p) => ({
+                    ...p,
+                    // Empty the slot before moving it past the end, so its
+                    // image doesn't come back when a slot is added later.
+                    media: moveMedia(p.media.map((m, j) => (j === i ? null : m)), i, p.count - 1),
+                    count: p.count - 1,
+                  }));
+                  if (selected === i) onSelect(-1);
+                  else if (selected > i && selected < project.count) onSelect(selected - 1);
+                  setAnnouncement(`Slot ${i + 1} deleted.`);
+                }}
+              />
             </SelectableCard>
           </React.Fragment>
         ))}

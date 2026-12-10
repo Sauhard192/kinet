@@ -3,7 +3,7 @@ import { PanelHeading, AccordionHeading, SegmentedControl } from "./UI.jsx";
 import Button from "./Button.jsx";
 import ColorField from "./ColorField.jsx";
 import LogoControls from "./LogoControls.jsx";
-import { getTemplateControls, templatePanels, panelWithoutRatio, panelWithoutZoom } from "../engine/controls.js";
+import { getTemplateControls, templatePanels, panelWithoutRatio, panelWithoutZoom, cardCountTemplates } from "../engine/controls.js";
 import PropertyControl from "./PropertyControl.jsx";
 import { gapTemplates } from "../engine/motion/sizing.js";
 const isoTemplates = new Set(["Iso Cascade", "Iso Focus", "Iso Orbit"]);
@@ -269,6 +269,16 @@ export default function Properties({
         {cardSliders.map(([key, label]) => (
           <React.Fragment key={key}>{slider(key, label || undefined)}</React.Fragment>
         ))}
+        {/* Card count shows one per image until set (stored 0 = follow images). */}
+        {cardCountTemplates.has(project.template) && (
+          <PropertyControl
+            key={`${project.template}-cardCount`}
+            name="cardCount"
+            control={controls.cardCount}
+            value={project.settings.cardCount > 0 ? project.settings.cardCount : project.count}
+            setting={setting}
+          />
+        )}
         {showCardRatio && <>
           <div className="control-label text-label">Card ratio</div>
           <SegmentedControl

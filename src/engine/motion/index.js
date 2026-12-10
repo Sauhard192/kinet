@@ -1,7 +1,7 @@
 import { applyTransitions } from "../transitions.js";
 import sourceDefaults from "../templateDefaults.json" with { type: "json" };
 import { settingsAt, ratios, templates } from "../model.js";
-import { templatePanels } from "../controls.js";
+import { templatePanels, cardCountTemplates } from "../controls.js";
 import { mod, TAU } from "./math.js";
 import * as depth from "./depth.js";
 import { curvedParallax } from "./curvedParallax.js";
@@ -43,7 +43,6 @@ export const motions = {
   "Photo Orbit": [orbit2d.photoOrbit, "flat"],
   "Focus Orbit": [orbit2d.focusOrbit, "flat"],
   "Vortex Spin": [orbit2d.vortexSpin, "flat"],
-  "Wheel Spin": [orbit2d.wheelSpin, "flat"],
   "Wheel Spin Bottom": [orbit2d.wheelSpinBottom, "flat"],
   "Card Totem": [flow.cardTotem, "flat"],
   "Film Strip": [flow.filmStrip, "flat"],
@@ -121,7 +120,11 @@ export function motionLayout(project, time, { aspectFor } = {}) {
     ref,
     phase,
     t: phase * TAU,
-    n: project.count,
+    // Cards drawn: the template's Card count where it has one, else one per
+    // image. Card i shows image i modulo the image count (see pose). No
+    // images means no cards: 3D templates paint their 2D background with a
+    // count of 0, and must not get flat copies of their cards there.
+    n: project.count > 0 && cardCountTemplates.has(project.template) && s.cardCount > 0 ? Math.round(s.cardCount) : project.count,
     ratio,
     aspect: (i) => aspects[mod(i, aspects.length)],
     size,
@@ -141,7 +144,7 @@ export function motionLayout(project, time, { aspectFor } = {}) {
     Math.min(fw, fh * ratio) * (1 - (padding / 100) * 2),
   );
   e.pose = (i, v = {}) => ({
-    i: mod(i, Math.max(1, e.n)),
+    i: mod(i, Math.max(1, project.count)),
     x: 0,
     y: 0,
     z: 0,

@@ -54,7 +54,6 @@ export const groups = [
       ["Photo Orbit", "orbit"],
       ["Focus Orbit", "orbit"],
       ["Vortex Spin", "spiral"],
-      ["Wheel Spin", "wheel"],
       ["Wheel Spin Bottom", "wheel"],
     ],
   },
@@ -243,7 +242,7 @@ export function resetTemplate(project) {
 // Card section settings: the cards' corner radius, size and count (templates
 // with their own card count). Card ratio is a project field in the same
 // section.
-export const cardSettingKeys = new Set(["radius", "cardSize", "spiralCardCount", "depthCards", "deckCards"]);
+export const cardSettingKeys = new Set(["radius", "cardSize", "spiralCardCount", "depthCards", "deckCards", "cardCount"]);
 // Settings shown in other panel sections (Position, Shadow, Background,
 // Card), which the Properties section's reset leaves alone.
 const otherSectionSettings = new Set(["x", "y", "shadowBlur", "shadowSpread", "shadowOpacity", "shadowX", "shadowY", "gradientAngle", ...cardSettingKeys]);
@@ -324,6 +323,25 @@ export function settingsAt(project) {
   return settings;
 }
 export function validateProject(p) {
+  // Focus Orbit's own card count (ringCards) became the shared Card count.
+  const renameRingCards = (settings) => {
+    if (!settings || !("ringCards" in settings)) return settings;
+    const { ringCards, ...rest } = settings;
+    return { ...rest, cardCount: rest.cardCount ?? ringCards };
+  };
+  if (p?.settings) p = { ...p, settings: renameRingCards(p.settings) };
+  if (p?.templateStates) {
+    p = { ...p, templateStates: Object.fromEntries(Object.entries(p.templateStates).map(([name, state]) =>
+      [name, state?.settings ? { ...state, settings: renameRingCards(state.settings) } : state])) };
+  }
+  // Retired Wheel Spin projects open as Wheel Spin Bottom (same controls).
+  if (p?.template === "Wheel Spin") p = { ...p, template: "Wheel Spin Bottom" };
+  if (p?.templateStates?.["Wheel Spin"]) {
+    const templateStates = { ...p.templateStates };
+    templateStates["Wheel Spin Bottom"] ??= templateStates["Wheel Spin"];
+    delete templateStates["Wheel Spin"];
+    p = { ...p, templateStates };
+  }
   // Retired Hero Reel projects retain their media and compatible settings.
   if (p?.template === "Hero Reel") p = { ...p, template: "Focus Slider" };
   if (p?.templateStates?.["Hero Reel"]) {

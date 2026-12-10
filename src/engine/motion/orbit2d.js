@@ -290,14 +290,15 @@ export function focusOrbit(e) {
   const yaw = choice(e, "rotateYScope", 0) === 1 ? yawMax * focus : yawMax;
   const yc = Math.cos(yaw),
     ys = Math.sin(yaw);
-  const eye = ring * (5 - 2.8 * (setting(e, "perspective", 55) / 100));
+  // Rotate Y depth: a fixed, moderate perspective.
+  const eye = ring * 3.46;
   const project = (x, y) => {
     const depth = -x * ys,
       p = eye / (eye - depth);
     return { sx: W / 2 + x * yc * p, sy: H / 2 + y * p, p, z: depth };
   };
   const camera = (x, y) => [W / 2 + (x - lookX) * scale, H / 2 + (y - lookY) * scale];
-  const count = Math.max(8, e.n),
+  const count = Math.max(4, e.n),
     spotlight = choice(e, "zoomStyle", 0) === 1,
     follow = choice(e, "cardFacing", 0) === 1;
   const cards = Array.from({ length: count }, (_, i) => {
@@ -308,23 +309,20 @@ export function focusOrbit(e) {
     if (ang > Math.PI) ang -= TAU;
     return { i, x, y, at: project(x, y), ang };
   });
-  // Turned rings stack by depth; a flat ring has none, so higher cards sit
-  // on top, which keeps the card the camera zooms to in front. (Stacking by
-  // ring angle put a seam at the bottom card, which flipped under its
-  // neighbour the moment the ring started turning.) Spotlight lifts the top
-  // card above everything while it is in focus.
-  const flatRing = Math.abs(ys) < 0.001;
-  let top = null;
-  if (spotlight && focus > 0.01) top = cards.reduce((a, b) => (b.y < a.y ? b : a));
-  const front = (c) => (c === top ? Infinity : flatRing ? -c.y : c.at.z);
+  // The ring keeps one fixed stack: each card overlaps the one before it,
+  // so the ring turns as a single piece and no card climbs over or slides
+  // under another mid-spin. Spotlight lifts the card at the top above the
+  // rest as it comes into focus, crossfading past each card it rises over.
   const step = TAU / count,
     w = size,
     h = size / e.ratio;
-  drawLayered(cards, front, size / 2, (c, weight) => {
-    const lit = Math.max(0, 1 - Math.abs(c.ang) / step);
+  const litAt = (c) => Math.max(0, 1 - Math.abs(c.ang) / step);
+  const front = (c) => c.i + (spotlight ? count * focus * litAt(c) : 0);
+  drawLayered(cards, front, 1, (c, weight) => {
+    const lit = litAt(c);
     const alpha = (spotlight ? 1 - focus * (1 - lit) : 1) * weight;
     if (alpha <= 0.003) return;
-    if (!follow || flatRing) {
+    if (!follow || Math.abs(ys) < 0.001) {
       const [x, y] = camera(c.at.sx, c.at.sy);
       st.draw(c.i, centered(x, y, w * c.at.p * scale, h * c.at.p * scale), { alpha });
       return;
@@ -419,7 +417,7 @@ export function vortexSpin(e) {
   }
 }
 
-// ── Wheel Spin / Wheel Spin Bottom ───────────────────────────────────────
+// ── Wheel Spin Bottom ────────────────────────────────────────────────────
 // Cards ride the rim of a wheel, each pointing outward. The wheel turns
 // continuously or ticks card by card (wind-up, overshoot, settle). Cards can
 // follow the wheel, spin on their own, or flip in 3D.
@@ -440,34 +438,6 @@ function cardSpin(e, angle, index, count) {
     return choice(e, "flipAxis", 0) === 1 ? rotScale(angle, 1, k) : rotScale(angle, k, 1);
   }
   return rotScale(angle);
-}
-export function wheelSpin(e) {
-  const st = stage(e, 6);
-  const dir = clockwise(e);
-  const h = u * setting(e, "cardSize", 26),
-    w = h * e.ratio;
-  const turns = Math.max(1, choice(e, "rotations", 1));
-  const cx = st.content.x + st.content.w / 2,
-    cy = st.content.y + st.content.h / 2;
-  const room = Math.min(st.content.w, st.content.h) / 2 - Math.hypot(w, h) / 2;
-  const radius = Math.max(0, room) * (setting(e, "wheelSize", 92) / 100);
-  const count = Math.max(4, e.n);
-  let turn;
-  if (choice(e, "wheelMotion", 0) === 1) {
-    const beats = count * turns,
-      x = e.phase * beats,
-      k = Math.min(beats - 1, Math.floor(x));
-    const move = Math.max(0.01, 1 - setting(e, "hold", 33) / 100);
-    turn = dir * (k + tickCurve(e, clamp01((x - k) / move))) * (TAU / count);
-  } else turn = dir * TAU * turns * e.phase;
-  const wrap = (a) => (((a / TAU) % 1) + 1) % 1;
-  const cards = Array.from({ length: count }, (_, i) => ({ i, a: (i / count) * TAU + turn })).sort(
-    (p, q) => wrap(p.a) - wrap(q.a),
-  );
-  for (const { i, a } of cards)
-    st.draw(i, centered(cx + Math.sin(a) * radius, cy - Math.cos(a) * radius, w, h), {
-      matrix: cardSpin(e, a, i, count),
-    });
 }
 export function wheelSpinBottom(e) {
   const st = stage(e, 6);

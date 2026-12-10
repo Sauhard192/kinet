@@ -790,44 +790,6 @@
       "offsetY": 0
     }
   },
-  "Wheel Spin": {
-    "count": 8,
-    "duration": 14,
-    "slotRange": {
-      "min": 4,
-      "max": 14
-    },
-    "params": {
-      "backgroundType": "color",
-      "background": "#101014",
-      "backgroundImage": "",
-      "padding": 6,
-      "cornerRadius": 5,
-      "shadowEnabled": false,
-      "shadowX": 0,
-      "shadowY": 1,
-      "shadowBlur": 1.5,
-      "shadowSpread": -0.25,
-      "shadowOpacity": 40,
-      "shadowColor": "#000000",
-      "easing": "smooth",
-      "easeBezier": "0.50,0.00,0.50,1.00",
-      "direction": "right",
-      "cardSize": 26,
-      "cardAspect": "1:1",
-      "wheelSize": 92,
-      "rotations": 1,
-      "movement": "continuous",
-      "anticipation": 20,
-      "overshoot": 10,
-      "hold": 33,
-      "spinStyle": "none",
-      "spinRate": 2,
-      "flipAxis": "y",
-      "offsetX": 0,
-      "offsetY": 0
-    }
-  },
   "Wheel Spin Bottom": {
     "count": 8,
     "duration": 14,

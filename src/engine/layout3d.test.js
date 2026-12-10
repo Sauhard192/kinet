@@ -22,7 +22,6 @@ test("perspective, globe, carousel and flip templates select Three.js; isometric
     "Photo Orbit",
     "Focus Orbit",
     "Vortex Spin",
-    "Wheel Spin",
     "Wheel Spin Bottom",
     "Card Totem",
     "Film Strip",

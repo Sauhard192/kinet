@@ -17,6 +17,9 @@ export const sharedControls = {
   gradientAngle: control("Gradient angle", 45, [0, 360], [0, 360], 1, "°"),
   padding: control("Padding", 6, [0, 35]),
   radius: control("Corner radius", 3, [0, 45], [0, 50], 0.5),
+  // Cards drawn, for templates in `cardCountTemplates`; 0 means "one per
+  // image", the default. Images repeat to fill when there are more cards.
+  cardCount: control("Card count", 0, [4, 40], [0, 80], 1, ""),
   tiltX: control("Tilt X", 33.36701296923175, [-90, 90], [-180, 180], 1, "°"),
   tiltY: control("Legacy tilt Y", 0, [-90, 90], [-180, 180], 1, "°"),
   tiltZ: control("Tilt Z", 0, [-90, 90], [-180, 180], 1, "°"),
@@ -395,7 +398,6 @@ export const templatePanels = {
     pick("zoomStyle", "Zoom style", [[0, "Overlap"], [1, "Spotlight"]]),
     ["spinStops"], ["ringSize", "Ring size"], ["rotateY"],
     pick("rotateYScope", "Rotate Y scope", [[0, "Always"], [1, "Zoom only"]]),
-    ["perspective"],
     pick("cardFacing", "Cards", [[0, "Face front"], [1, "Follow rotation"]]),
     ["cardSize"],
   ],
@@ -412,7 +414,6 @@ export const templatePanels = {
     ["vortexDepth"], ["fade", "Back fade"],
     pick("orbitDirection", "Direction", [[0, "Clockwise"], [1, "Counter-clockwise"], [2, "Alternate"]]),
   ],
-  "Wheel Spin": wheelPanel(false),
   "Wheel Spin Bottom": wheelPanel(true),
   "Card Totem": [["cardSize"], ["gap"], ["curve"], flowMotionPick],
   "Film Strip": [["cardSize"], ["gap"], ["curve"], flowMotionPick],
@@ -560,7 +561,6 @@ templateOverrides["Photo Orbit"] = {
 templateOverrides["Focus Orbit"] = {
   ringSize: { sliderRange: [40, 95] },
   cardSize: { sliderRange: [10, 32] },
-  perspective: { sliderRange: [0, 80] },
 };
 templateOverrides["Vortex Spin"] = {
   ringSize: { sliderRange: [20, 90] },
@@ -568,7 +568,6 @@ templateOverrides["Vortex Spin"] = {
   fade: { sliderRange: [0, 80] },
   orbitDirection: { default: 2 },
 };
-templateOverrides["Wheel Spin"] = { cardSize: { sliderRange: [12, 45] } };
 templateOverrides["Wheel Spin Bottom"] = {
   cardSize: { sliderRange: [10, 36] },
   wheelSize: { default: 50, sliderRange: [30, 90] },
@@ -686,3 +685,15 @@ export function assertControlValue(name, key, value) {
     );
   }
 }
+
+// Templates whose card count is free: rings, wheels, decks, grids and belts
+// that draw more cards as the count grows. Others fill the frame or show a
+// fixed number of cards, so a count would do nothing there.
+export const cardCountTemplates = new Set([
+  "Ring Orbit", "Cover Ring", "Cover Ring Vertical",
+  "Orbit Showcase", "Orbit Bloom", "Orbit Carousel", "Photo Orbit", "Focus Orbit",
+  "Vortex Spin", "Wheel Spin Bottom", "Sweep Ring",
+  "Carousel Flow", "Wheel Carousel", "Focus Slider", "Focus Shift",
+  "Grid Reveal", "Pop Grid", "Flip Grid", "Spotlight Zoom",
+  "Cascade Drop", "Cascade Deck",
+]);
