@@ -83,6 +83,33 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
   const [action, setAction] = useState(null), [name, setName] = useState("");
   const [working, setWorking] = useState(false), [actionError, setActionError] = useState("");
   const pageRef = useRef(null);
+  // ⌘K / Ctrl+K (anywhere, fields included) and / (outside fields) go to the
+  // Templates page's search field, switching from Projects if needed. It is
+  // focused once the field is on screen (see the effect below).
+  const searchInput = useRef(null);
+  const focusSearch = useRef(false);
+  const [searchRequest, setSearchRequest] = useState(0);
+  useEffect(() => {
+    const key = (e) => {
+      if (e.defaultPrevented || e.altKey || document.querySelector("dialog[open]")) return;
+      const commandK = (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "k";
+      const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) || e.target.isContentEditable;
+      const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !typing;
+      if (!commandK && !slash) return;
+      e.preventDefault();
+      focusSearch.current = true;
+      if (tab !== "templates") setTab("templates");
+      setSearchRequest((n) => n + 1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [tab]);
+  useEffect(() => {
+    if (!focusSearch.current || !searchInput.current) return;
+    focusSearch.current = false;
+    searchInput.current.focus();
+    searchInput.current.select();
+  }, [tab, searchRequest]);
   useEffect(() => {
     const dismiss = (event) => {
       pageRef.current?.querySelectorAll(".project-card-menu[open]").forEach((menu) => {
@@ -183,7 +210,7 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
       </div>
     </nav>
     <div key={tab} className="projects-page-content home-tab-body">
-      {tab === "templates" ? <TemplatesView busy={busy} onUse={onUseTemplate} filter={filter} onFilter={setFilter} /> : <>
+      {tab === "templates" ? <TemplatesView busy={busy} onUse={onUseTemplate} filter={filter} onFilter={setFilter} searchRef={searchInput} /> : <>
       <div className="projects-page-heading">
         <h1>Projects <span>{records.length}</span></h1>
         <div className="projects-page-actions">

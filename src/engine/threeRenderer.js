@@ -185,8 +185,20 @@ function configure(width, height, project, time, options = {}) {
     const c = cards[i],
       mesh = meshes[i] || makeCard();
     mesh.visible = c.opacity >= 0.001 && c.scale >= 0.001;
+    // Opaque cards draw in the opaque pass, where the depth test alone
+    // decides which card shows where they overlap. In the transparent pass
+    // they were drawn in an order sorted by card centre, which flips as two
+    // overlapping cards pass each other and made the overlap blink. Their
+    // rounded corners keep a smooth edge through alpha-to-coverage (the
+    // GPU's multisampling) instead of blending. Only faded cards blend.
+    const faded = c.opacity < 0.999;
+    if (mesh.material.transparent !== faded) {
+      mesh.material.transparent = faded;
+      mesh.material.alphaToCoverage = !faded;
+      mesh.material.needsUpdate = true;
+    }
     mesh.material.opacity = c.opacity;
-    mesh.material.depthWrite = c.opacity >= 0.999;
+    mesh.material.depthWrite = !faded;
     mesh.userData.slot = c.i;
     mesh.position.set(c.x, c.y, c.z);
     if (c.transitionX || c.transitionY) {

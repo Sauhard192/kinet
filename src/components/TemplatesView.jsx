@@ -42,7 +42,7 @@ export function popHeart(button, { ring = true } = {}) {
 // to Favourites.
 // filter / onFilter: the selected filter, owned by the home page so the
 // sidebar and the pills stay in step.
-export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter }) {
+export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter, searchRef }) {
   const favorites = useFavorites();
   const [query, setQuery] = useState("");
   const [previewing, setPreviewing] = useState(null);
@@ -69,20 +69,25 @@ export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter
           <Icon name="search" size="var(--icon-size-small)" />
           <input
             type="search"
+            ref={searchRef}
             aria-label="Search templates"
+            aria-keyshortcuts="Meta+K Control+K /"
             placeholder="Search templates…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.preventDefault();
-                setQuery("");
-              }
+              // Esc clears the search, then leaves the field.
+              if (e.key !== "Escape") return;
+              e.preventDefault();
+              if (query) setQuery("");
+              else e.currentTarget.blur();
             }}
           />
-          {query && (
+          {query ? (
             <IconButton name="close" label="Clear search" className="search-clear"
               iconSize="var(--icon-size-small)" onClick={() => setQuery("")} />
+          ) : (
+            <kbd className="search-shortcut-hint keyboard-only" aria-hidden="true">⌘K</kbd>
           )}
         </label>
       </div>

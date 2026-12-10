@@ -2277,6 +2277,12 @@ kbd {
   padding: var(--space-0-50) var(--space-1);
 }
 .search-field .search-shortcut:hover kbd { color: var(--text-primary); }
+/* Home search: the hint sits on a white field, so it takes the grey fill. */
+.search-field .search-shortcut-hint {
+  margin-right: var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--surface-control);
+}
 .search-field kbd,
 .template-search-dialog kbd {
   min-width: 0;
