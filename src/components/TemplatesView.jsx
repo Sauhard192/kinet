@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import Button from "./Button.jsx";
 import Icon, { IconButton } from "./Icon.jsx";
-import { FilterPills } from "./UI.jsx";
+import { EmptyIcon, FilterPills } from "./UI.jsx";
 import { Thumbnail, groupLabel } from "./Gallery.jsx";
 import { groups } from "../engine/model.js";
 import { searchTemplates } from "../engine/templateSearch.js";
@@ -42,9 +42,7 @@ export function popHeart(button, { ring = true } = {}) {
 // to Favourites.
 // filter / onFilter: the selected filter, owned by the home page so the
 // sidebar and the pills stay in step.
-// onFavoriteAdded: called when a heart is switched on, so the sidebar's
-// Favourites item can answer with its own animation.
-export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter, onFavoriteAdded = () => {} }) {
+export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter }) {
   const favorites = useFavorites();
   const [query, setQuery] = useState("");
   const [previewing, setPreviewing] = useState(null);
@@ -96,12 +94,14 @@ export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter
         <div className="projects-empty home-templates-empty" role="status">
           {filter === "favorites" && !favorites.length ? (
             <>
+              <EmptyIcon name="heart" tone="favorite" />
               <h2>No favourites yet</h2>
               <p>Tap the heart on any template to save it here.</p>
               <Button variant="secondary" size="lg" onClick={() => setFilter("all")}>Browse all templates</Button>
             </>
           ) : (
             <>
+              <EmptyIcon name="search" />
               <h2>No templates match</h2>
               <p>Try another search or group.</p>
               <Button variant="secondary" size="lg" onClick={() => { setQuery(""); setFilter("all"); }}>Show all templates</Button>
@@ -136,7 +136,6 @@ export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter
                     toggleFavorite(name);
                     if (favorite) return;
                     popHeart(button);
-                    onFavoriteAdded();
                   }}
                 />
               </article>
@@ -154,7 +153,6 @@ export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter
           onClose={() => setPreviewing(null)}
           onUse={onUse}
           busy={busy}
-          onFavoriteAdded={onFavoriteAdded}
         />
       )}
     </div>

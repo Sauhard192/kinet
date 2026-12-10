@@ -101,7 +101,7 @@ select {
   min-width: 0;
   color: var(--text-primary);
   background: var(--surface-control);
-  border: var(--border-width-default) solid var(--border-default);
+  border: var(--border-width-default) solid transparent;
   border-radius: var(--radius-control);
 }
 :where(input:not([type="range"]):not([type="checkbox"]):not([type="color"]):not([type="file"]), select, textarea) {
@@ -114,7 +114,7 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 input[type="range"] {
   width: 100%;
   height: 16px;
-  accent-color: var(--action-accent);
+  accent-color: var(--control-active);
   cursor: pointer;
   margin: var(--space-2) 0 0;
   border: 0;
@@ -129,7 +129,7 @@ input[type="color"] {
   border-radius: var(--radius-small);
 }
 input[type="checkbox"] {
-  accent-color: var(--action-accent);
+  accent-color: var(--control-active);
 }
 input[type="number"] {
   width: 48px;
@@ -178,7 +178,7 @@ h3 {
   letter-spacing: var(--tracking-display);
 }
 .brand small {
-  font-size: var(--text-badge-size);
+  font-size: var(--text-caption-size);
   letter-spacing: var(--tracking-normal);
   color: var(--text-secondary);
   border: var(--border-width-default) solid var(--border-default);
@@ -395,7 +395,6 @@ h3 {
   overflow: hidden;
   flex-shrink: 1;
   border-radius: var(--radius-canvas);
-  border: var(--border-width-default) solid var(--border-default);
   box-shadow: var(--shadow-canvas);
 }
 .canvas-wrap canvas {
@@ -430,7 +429,7 @@ h3 {
   flex: 1;
   min-width: 30px;
   height: var(--control-height-comfortable);
-  accent-color: var(--action-primary);
+  accent-color: var(--control-active);
 }
 .time-label {
   text-align: right;
@@ -444,7 +443,7 @@ h3 {
 }
 .property-section {
   padding: var(--panel-content-padding);
-  border-bottom: var(--border-width-default) solid var(--border-default);
+  border-bottom: var(--border-width-default) solid var(--border-subtle);
 }
 
 .media-upload-button {
@@ -503,7 +502,7 @@ h3 {
   inset-inline: 0;
   top: 50%;
   height: var(--border-width-focus);
-  background: var(--action-primary);
+  background: var(--control-active);
   border-radius: var(--radius-pill);
   opacity: 0;
   pointer-events: none;
@@ -524,18 +523,17 @@ h3 {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  border: var(--border-width-default) solid var(--border-default);
+  border: var(--border-width-default) solid transparent;
   min-width: 0;
   min-height: calc(var(--control-height-comfortable) + 2 * var(--space-2));
   padding: var(--space-2);
   border-radius: var(--radius-control);
-  border-color: var(--border-default);
+  background: var(--surface-control);
 }
 /* is-linked: the card for this slot is under the pointer on the canvas. */
 .media-slot:hover,
 .media-slot.is-linked {
-  background: var(--surface-hover-subtle);
-  border-color: var(--border-hover);
+  background: var(--surface-hover);
 }
 
 .drag-handle {
@@ -578,7 +576,7 @@ h3 {
   font-weight: var(--font-weight-medium);
 }
 .slot-info span {
-  font-size: var(--text-micro-size);
+  font-size: var(--text-caption-size);
   color: var(--text-secondary);
   max-width: 100%;
   overflow: hidden;
@@ -720,12 +718,12 @@ h3 {
   color: var(--text-secondary);
 }
 .section-heading-actions .ui-button.icon-button.section-action:hover:not(:disabled) {
-  color: var(--action-primary);
+  color: var(--text-primary);
 }
 .group-heading:hover:not(:disabled),
 .section-heading:hover:not(:disabled) {
   background: transparent;
-  color: var(--action-primary);
+  color: var(--text-primary);
 }
 .group-heading:hover .count {
   opacity: inherit;
@@ -883,7 +881,7 @@ dialog select {
 }
 .export-progress progress {
   width: 100%;
-  accent-color: var(--action-accent);
+  accent-color: var(--control-active);
 }
 .error {
   color: var(--feedback-danger);
@@ -918,7 +916,7 @@ dialog select {
   font-size: var(--text-caption-size);
 }
 .local-badge {
-  font-size: var(--text-badge-size);
+  font-size: var(--text-caption-size);
   letter-spacing: var(--tracking-normal);
   color: var(--text-secondary);
   margin-left: auto;
@@ -929,7 +927,6 @@ dialog select {
   gap: var(--space-4);
   margin: var(--space-0);
   padding: var(--space-3) 0;
-  border-top: var(--border-width-default) solid var(--border-default);
 }
 kbd {
   font-size: var(--text-caption-size);
@@ -952,11 +949,10 @@ kbd {
   bottom: var(--space-6);
   left: 50%;
   transform: translateX(-50%);
-  background: var(--surface-control);
-  border: var(--border-width-default) solid var(--border-default);
+  background: var(--surface-panel);
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-toast);
+  box-shadow: var(--shadow-popover);
   display: flex;
   align-items: center;
   gap: var(--space-2-50);
@@ -999,7 +995,7 @@ kbd {
     padding: var(--space-4) var(--space-5);
   }
   .brand > span {
-    font-size: var(--text-display-compact-size);
+    font-size: var(--text-heading-size);
   }
   .history-buttons {
     gap: var(--space-0);
@@ -1113,7 +1109,7 @@ kbd {
     display: none;
   }
   .brand > span {
-    font-size: var(--text-display-compact-size);
+    font-size: var(--text-heading-size);
   }
   .project-name {
     left: 44%;
@@ -1200,8 +1196,8 @@ kbd {
   transform: translate(-50%, -50%);
   padding: var(--space-4);
   background: var(--surface-panel);
-  border: var(--border-width-default) solid var(--border-default);
   border-radius: var(--radius-control);
+  box-shadow: var(--shadow-popover);
   max-width: 80%;
   text-align: center;
 }
@@ -1360,7 +1356,7 @@ kbd {
 }
 .export-status progress {
   width: 100%;
-  accent-color: var(--action-accent);
+  accent-color: var(--control-active);
 }
 .export-status p {
   color: var(--text-secondary);
@@ -1432,7 +1428,7 @@ kbd {
   cursor: pointer;
 }
 .switch-label input:checked {
-  background: var(--action-primary);
+  background: var(--control-active);
 }
 .switch-label input::before {
   content: "";
@@ -1463,7 +1459,7 @@ kbd {
   --track-height: 4px;
   --track-fill: linear-gradient(
     to right,
-    var(--action-primary) 0 calc(var(--thumb-size) / 2 + (100% - var(--thumb-size)) * var(--control-progress, 0)),
+    var(--control-active) 0 calc(var(--thumb-size) / 2 + (100% - var(--thumb-size)) * var(--control-progress, 0)),
     var(--surface-hover) 0
   );
   appearance: none;
@@ -1487,7 +1483,7 @@ kbd {
   margin-top: calc((var(--track-height) - var(--thumb-size)) / 2);
   border: 0;
   border-radius: var(--radius-round);
-  background: var(--action-primary);
+  background: var(--control-active);
   transition: transform var(--duration-hover) var(--ease-standard);
 }
 .control-slider::-moz-range-track {
@@ -1499,14 +1495,14 @@ kbd {
 .control-slider::-moz-range-progress {
   height: var(--track-height);
   border-radius: var(--radius-pill);
-  background: var(--action-primary);
+  background: var(--control-active);
 }
 .control-slider::-moz-range-thumb {
   width: var(--thumb-size);
   height: var(--thumb-size);
   border: 0;
   border-radius: var(--radius-round);
-  background: var(--action-primary);
+  background: var(--control-active);
 }
 .control-slider:hover::-webkit-slider-thumb,
 .control-slider:active::-webkit-slider-thumb { transform: scale(1.15); }
@@ -1589,6 +1585,10 @@ kbd {
   color: var(--text-inverse);
 }
 .ui-button--primary:hover:not(:disabled) { background: var(--action-primary-hover); }
+/* Strong: a solid but neutral button for a section's main control (Play)
+   when the screen's one primary action lives elsewhere. */
+.ui-button--strong { border-color: transparent; background: var(--control-active); color: var(--text-inverse); }
+.ui-button--strong:hover:not(:disabled) { background: var(--control-active-hover); }
 .ui-button--secondary { border-color: var(--border-default); background: var(--surface-panel); color: var(--text-primary); }
 .ui-button--secondary:hover:not(:disabled) { background: var(--surface-control); border-color: var(--border-hover); }
 .selectable-card.selected,
@@ -1789,11 +1789,11 @@ kbd {
   max-height: calc(100dvh - 2 * var(--space-4));
   overflow-y: auto;
   padding: var(--space-3);
-  border: var(--border-width-default) solid var(--border-default);
+  border: 0;
   border-radius: var(--radius-panel);
   background: var(--surface-panel);
   color: var(--text-primary);
-  box-shadow: var(--shadow-canvas);
+  box-shadow: var(--shadow-popover);
   font-size: var(--text-label-size);
 }
 .color-spectrum {
@@ -1907,8 +1907,8 @@ kbd {
 .projects-storage progress::-moz-progress-bar { background: var(--text-primary); border-radius: var(--radius-small); }
 .storage-warning-tooltip, .projects-notice { font-size: var(--text-label-size); line-height: var(--line-height-body); padding: var(--space-3); background: var(--surface-warning); color: var(--text-on-warning); border-radius: var(--radius-control); }
 .projects-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-6); }
-.project-library-card { min-width: 0; background: var(--surface-panel); border: var(--border-width-default) solid var(--border-default); border-radius: var(--radius-panel); padding: var(--space-3); transition: border-color var(--duration-hover) var(--ease-standard); }
-.project-library-card:hover { border-color: var(--border-hover); }
+.project-library-card { min-width: 0; background: var(--surface-panel); border: 0; border-radius: var(--radius-panel); padding: var(--space-3); transition: box-shadow var(--duration-hover) var(--ease-standard); }
+.project-library-card:hover { box-shadow: var(--shadow-canvas); }
 .project-library-open { display: block; width: 100%; padding: 0; text-align: left; background: transparent; border: 0; border-radius: var(--radius-control); color: var(--text-primary); cursor: pointer; }
 .project-library-open:disabled { cursor: wait; }
 .project-library-preview { position: relative; aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; background: var(--surface-control); border-radius: var(--radius-control); overflow: hidden; }
@@ -1925,6 +1925,90 @@ kbd {
 .project-menu-items > .ui-button { width: auto; justify-content: flex-start; white-space: nowrap; font-weight: var(--font-weight-regular); }
 .project-card-menu .project-menu-items { position: absolute; z-index: var(--z-index-raised); right: 0; top: 100%; min-width: max-content; }
 .projects-empty { padding: var(--space-16) var(--space-4); text-align: center; color: var(--text-secondary); }
+/* Empty-state art (EmptyIcon): three cards fan out, then the badge pops
+   in. Sized in em so the compact version scales as one piece. */
+.empty-art {
+  --empty-badge-surface: var(--brand-100);
+  --empty-badge-icon: var(--brand-500);
+  position: relative;
+  display: block;
+  width: 8.5em;
+  height: 5.25em;
+  margin: 0 auto var(--space-5);
+  font-size: var(--font-size-16);
+}
+.empty-art--favorite {
+  --empty-badge-surface: var(--favorite-surface);
+  --empty-badge-icon: var(--favorite);
+}
+.empty-art--compact {
+  margin: 0 auto;
+  font-size: var(--font-size-12);
+}
+.empty-card {
+  --fan-x: 0em;
+  --fan-turn: 0deg;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3em;
+  height: 3.75em;
+  border-radius: var(--radius-control);
+  background: var(--surface-panel);
+  /* A faint edge (needed on white panels) and a small, soft lift. */
+  box-shadow: 0 0 0 var(--border-width-default) var(--alpha-shadow), var(--shadow-control);
+  transform: translate(-50%, -50%) translateX(var(--fan-x)) rotate(var(--fan-turn));
+  animation: empty-fan var(--duration-settle) var(--ease-settle) both;
+}
+/* Image area and caption line: a tiny template card. */
+.empty-card::before,
+.empty-card::after {
+  content: "";
+  position: absolute;
+  left: 0.3em;
+  background: var(--surface-hover);
+}
+.empty-card::before {
+  top: 0.3em;
+  right: 0.3em;
+  height: 2.3em;
+  border-radius: var(--radius-small);
+}
+.empty-card::after {
+  bottom: 0.45em;
+  width: 1.4em;
+  height: 0.25em;
+  border-radius: var(--radius-pill);
+}
+.empty-card:nth-child(1) { --fan-x: -1.5em; --fan-turn: -16deg; }
+.empty-card:nth-child(2) { z-index: 1; --fan-turn: 0deg; transform: translate(-50%, -56%); animation: none; }
+.empty-card:nth-child(3) { --fan-x: 1.5em; --fan-turn: 16deg; }
+@keyframes empty-fan {
+  from { transform: translate(-50%, -50%); }
+}
+.empty-badge {
+  position: absolute;
+  z-index: 2;
+  right: 1.1em;
+  bottom: -0.15em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2em;
+  height: 2em;
+  border: 0.1875em solid var(--surface-panel);
+  border-radius: var(--radius-round);
+  background: var(--empty-badge-surface);
+  color: var(--empty-badge-icon);
+  box-shadow: var(--shadow-control);
+  animation: empty-pop var(--duration-settle) var(--ease-settle) var(--delay-enter-step) both;
+}
+@keyframes empty-pop {
+  from { transform: scale(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .empty-card, .empty-badge { animation: none; }
+}
 .projects-empty h2 { color: var(--text-primary); font-size: var(--text-heading-size); }
 .projects-empty .ui-button { margin-top: var(--space-6); padding-right: calc(var(--control-padding-inline) + var(--space-1)); }
 .project-rename-label { display: grid; gap: var(--space-2); color: var(--text-secondary); }
@@ -1939,7 +2023,7 @@ kbd {
   .projects-page-actions {
     position: fixed;
     right: var(--space-5);
-    bottom: calc(var(--space-5) + env(safe-area-inset-bottom));
+    bottom: calc(var(--home-bar-height) + var(--space-3) + var(--space-4) + env(safe-area-inset-bottom));
     z-index: var(--z-index-raised);
     flex-direction: column;
     align-items: flex-end;
@@ -2049,16 +2133,16 @@ kbd {
   margin: 0;
   max-width: min(280px, calc(100vw - var(--space-4)));
   padding: calc(var(--space-1) + var(--space-0-50)) var(--space-2-50);
-  /* Light tooltip: the border keeps it readable on white panels, the shadow
-     lifts it off the dark canvas. */
-  border: var(--border-width-default) solid var(--border-default);
+  /* Light tooltip: the shadow's faint ring keeps it readable on white
+     panels, its blur lifts it off the dark canvas. */
+  border: 0;
   border-radius: var(--radius-control);
   background: var(--surface-panel);
   color: var(--text-primary);
   font-size: var(--text-label-size);
   line-height: var(--line-height-body);
   overflow-wrap: anywhere;
-  box-shadow: var(--shadow-control), var(--shadow-toast);
+  box-shadow: var(--shadow-popover);
   pointer-events: none;
 }
 /* Slot name for the card under the mouse on the canvas; follows the pointer. */
@@ -2105,15 +2189,15 @@ kbd {
   width: 100%;
   min-height: var(--control-height-default);
   padding: var(--control-padding-block) var(--control-padding-inline);
-  background: var(--surface-panel);
+  background: var(--surface-control);
   color: var(--text-primary);
-  border: var(--border-width-default) solid var(--border-default);
+  border: 0;
   border-radius: var(--radius-control);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.select-trigger:hover, .select-trigger[aria-expanded="true"] { border-color: var(--border-hover); }
+.select-trigger:hover, .select-trigger[aria-expanded="true"] { background: var(--surface-hover); }
 .select-menu {
   position: fixed;
   inset: auto;
@@ -2122,9 +2206,9 @@ kbd {
   box-sizing: border-box;
   background: var(--surface-panel);
   color: var(--text-primary);
-  border: var(--border-width-default) solid var(--border-default);
+  border: 0;
   border-radius: var(--radius-control);
-  box-shadow: var(--shadow-canvas);
+  box-shadow: var(--shadow-popover);
   z-index: var(--z-index-toast);
   font-size: var(--text-label-size);
 }
@@ -2166,7 +2250,7 @@ kbd {
   min-height: var(--control-height-default);
   padding: 0 var(--space-1) 0 var(--control-padding-inline);
   background: var(--surface-control);
-  border: var(--border-width-default) solid var(--border-default);
+  border: var(--border-width-default) solid transparent;
   /* Matches the buttons' 12px rounding. */
   border-radius: var(--radius-button);
   color: var(--text-secondary);
@@ -2456,7 +2540,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
   background: var(--surface-hover);
 }
 .logo-anchor[aria-pressed="true"] {
-  background: var(--action-primary);
+  background: var(--control-active);
 }
 .logo-anchor[aria-pressed="true"]::after {
   width: 6px;
@@ -2464,7 +2548,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
   background: var(--text-inverse);
 }
 .logo-anchor:focus-visible {
-  outline: 2px solid var(--action-primary);
+  outline: 2px solid var(--control-active);
   outline-offset: 1px;
 }
 .logo-hint {
@@ -2497,7 +2581,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
   border-radius: var(--radius-pill);
   background: var(--surface-hover);
   color: var(--text-secondary);
-  font-size: var(--text-micro-size);
+  font-size: var(--text-caption-size);
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -2517,7 +2601,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
     height: calc(var(--layout-mobile-bar-height) - var(--space-2));
     min-width: 56px;
     padding: 0 var(--space-1);
-    font-size: var(--text-micro-size);
+    font-size: var(--text-caption-size);
   }
 }
 
@@ -2659,8 +2743,8 @@ dialog.template-search-dialog:not([open]) { display: none; }
   color: var(--text-primary);
 }
 .home-sidebar-item[aria-current="page"] {
-  background: var(--surface-control);
-  color: var(--text-primary);
+  background: var(--surface-nav-selected);
+  color: var(--text-nav-selected);
 }
 .home-sidebar-count {
   margin-left: auto;
@@ -2684,6 +2768,8 @@ dialog.template-search-dialog:not([open]) { display: none; }
 }
 .home-template-search {
   width: min(100%, 280px);
+  /* White on the grey page, so it reads as a field without a border. */
+  background: var(--surface-panel);
 }
 
 /* ── Filter pills: squircles with a sliding dark highlight ─────────────── */
@@ -2714,7 +2800,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
   gap: var(--space-1);
   min-height: 34px;
   padding: 0 var(--space-3);
-  border: var(--border-width-default) solid var(--border-default);
+  border: 0;
   background: var(--surface-panel);
   color: var(--text-secondary);
   font: inherit;
@@ -2722,11 +2808,11 @@ dialog.template-search-dialog:not([open]) { display: none; }
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
   cursor: pointer;
-  transition: color var(--duration-hover) var(--ease-standard), border-color var(--duration-hover) var(--ease-standard);
+  transition: color var(--duration-hover) var(--ease-standard), background-color var(--duration-hover) var(--ease-standard);
 }
 .filter-pill:hover {
   color: var(--text-primary);
-  border-color: var(--border-hover);
+  background: var(--surface-hover-subtle);
 }
 .filter-pill[aria-pressed="true"] {
   color: var(--text-inverse);
@@ -2746,7 +2832,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
   z-index: -1;
   opacity: 0;
   pointer-events: none;
-  background: var(--action-primary);
+  background: var(--control-active);
   transition:
     transform var(--duration-settle) var(--ease-enter),
     width var(--duration-settle) var(--ease-enter),
@@ -2786,7 +2872,6 @@ dialog.template-search-dialog:not([open]) { display: none; }
   aspect-ratio: 1;
   overflow: hidden;
   margin-bottom: var(--space-1);
-  border: var(--border-width-default) solid var(--border-default);
   border-radius: var(--radius-card);
   background: var(--surface-control);
   transition: border-color var(--duration-hover) var(--ease-standard), box-shadow var(--duration-hover) var(--ease-standard);
@@ -2797,10 +2882,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
   height: 100%;
   transition: transform var(--duration-settle) var(--ease-enter);
 }
-.home-template-open:hover .home-template-preview {
-  border-color: var(--border-hover);
-  box-shadow: var(--shadow-canvas);
-}
+
 .home-template-open:hover .home-template-preview canvas {
   transform: scale(1.03);
 }
@@ -2860,11 +2942,9 @@ dialog.template-search-dialog:not([open]) { display: none; }
   .home-template-preview canvas { transition: none; }
 }
 
-/* Narrow screens: the sidebar becomes two tabs across the top; the pills
-   scroll sideways instead of wrapping. */
+/* Phones: the logo heads the page and the sidebar's items become a bottom
+   bar like the editor's; the pills scroll sideways instead of wrapping. */
 @media (max-width: 760px) {
-  /* Narrow screens: the top bar returns and the sidebar becomes two tabs
-     under it; the whole page scrolls as one. */
   .projects-page:has(.home-layout) {
     height: auto;
     padding: var(--space-3) 0 0;
@@ -2874,20 +2954,60 @@ dialog.template-search-dialog:not([open]) { display: none; }
     height: auto;
     padding: 0 var(--space-3);
   }
-  /* Logo on top, the two tabs side by side under it. */
   .home-sidebar {
-    padding: var(--space-2) var(--space-1) var(--space-1);
+    padding: var(--space-2) var(--space-1);
   }
   .home-sidebar-brand {
     min-height: 40px;
-    margin-bottom: var(--space-1);
+    margin-bottom: 0;
   }
-  .home-sidebar-items { flex-direction: row; }
-  .home-sidebar-item { flex: 1; justify-content: center; }
-  .home-sidebar-count { margin-left: 0; }
+  /* Bottom bar: fixed, floating over the page with the editor's height. */
+  .home-sidebar-items {
+    position: fixed;
+    left: var(--space-3);
+    right: var(--space-3);
+    bottom: calc(var(--space-3) + env(safe-area-inset-bottom));
+    z-index: var(--z-index-raised);
+    flex-direction: row;
+    gap: var(--space-1);
+    height: var(--home-bar-height);
+    padding: var(--space-2);
+    background: var(--surface-panel);
+    border-radius: var(--radius-panel);
+    box-shadow: var(--shadow-popover);
+  }
+  .home-sidebar-group,
+  .home-sidebar-items > .home-sidebar-item { flex: 1; }
+  .home-sidebar-row { height: 100%; }
+  /* Icon over label; counts, the group chevron and list stay on desktop
+     (the pills cover groups here). */
+  .home-sidebar-item {
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--space-0-50);
+    height: 100%;
+    min-height: 0;
+    padding: 0 var(--space-1);
+    font-size: var(--text-caption-size);
+  }
+  .home-sidebar-row > .home-sidebar-item { padding-right: var(--space-1); }
+  .home-sidebar-count,
+  .home-sidebar-toggle,
+  .home-sidebar-sublist { display: none; }
+  /* Selected: a grey fill inset from the bar's edges, and a bold label. */
+  .home-sidebar-item { border-radius: var(--radius-button); }
+  .home-sidebar-row { border-radius: var(--radius-button); }
+  .home-sidebar-row:is([aria-current="page"], .is-parent),
+  .home-sidebar-items > .home-sidebar-item[aria-current="page"] { background: var(--surface-nav-selected); }
+  .home-sidebar-item:hover { background: transparent; }
+  .home-sidebar-item[aria-current="page"],
+  .home-sidebar-row:is([aria-current="page"], .is-parent) > .home-sidebar-item {
+    color: var(--text-nav-selected);
+    font-weight: var(--font-weight-semibold);
+  }
   .home-layout .projects-page-content {
     overflow: visible;
-    padding: var(--space-4) var(--space-2) var(--space-12);
+    padding: var(--space-4) var(--space-2) calc(var(--home-bar-height) + var(--space-12) + env(safe-area-inset-bottom));
   }
   .filter-pills {
     flex-wrap: nowrap;
@@ -2903,9 +3023,10 @@ dialog.template-search-dialog:not([open]) { display: none; }
   }
   .home-template-search { width: 100%; }
 }
-/* Phones: room under the projects grid for the floating Import / New buttons. */
+/* Phones: room under the projects grid for the floating Import / New
+   buttons, which sit above the bottom bar. */
 @media (max-width: 760px) {
-  .home-layout .projects-page-content { padding-bottom: calc(var(--space-16) * 3); }
+  .home-layout .projects-page-content { padding-bottom: calc(var(--home-bar-height) + var(--space-16) * 3); }
 }
 
 /* ── Favourites: sticky filters, count tick ────────────────────────────── */
@@ -2941,12 +3062,11 @@ dialog.template-search-dialog:not([open]) { display: none; }
 .home-template-card {
   padding: var(--space-3);
   background: var(--surface-panel);
-  border: var(--border-width-default) solid var(--border-default);
   border-radius: var(--radius-panel);
-  transition: border-color var(--duration-hover) var(--ease-standard), box-shadow var(--duration-hover) var(--ease-standard);
+  transition: box-shadow var(--duration-hover) var(--ease-standard);
 }
 .home-template-card:hover {
-  border-color: var(--border-hover);
+  box-shadow: var(--shadow-canvas);
 }
 .home-template-open { gap: 0; }
 .home-template-preview {
@@ -3013,7 +3133,7 @@ dialog.template-search-dialog:not([open]) { display: none; }
 }
 
 /* Template filter pills, flat style: light grey with grey text, no border;
-   the selected pill a step darker with black text and icon. */
+   the selected pill white with a subtle grey edge and black text. */
 .filter-pill {
   border-color: transparent;
   background: var(--surface-hover);
@@ -3027,8 +3147,11 @@ dialog.template-search-dialog:not([open]) { display: none; }
   color: var(--text-primary);
   background: transparent;
 }
+/* The selected pill: white with a subtle grey edge (inset, so the sliding
+   highlight keeps the pill's exact size). */
 .filter-pill-highlight {
-  background: var(--surface-banner-action-hover);
+  background: var(--surface-panel);
+  box-shadow: inset 0 0 0 var(--border-width-default) var(--border-default);
 }
 
 /* ── Home sidebar: Templates row with a group list ─────────────────────── */
@@ -3045,18 +3168,24 @@ dialog.template-search-dialog:not([open]) { display: none; }
   padding-right: calc(var(--control-height-default) + var(--space-1));
 }
 /* The row's highlight lives on the row, so label and chevron read as one. */
+/* Selected page: a subtle blue fill, blue label and icon. */
 .home-sidebar-row[aria-current="page"] {
-  background: var(--surface-control);
+  background: var(--surface-nav-selected);
 }
-.home-sidebar-row[aria-current="page"] > .home-sidebar-item,
+.home-sidebar-row[aria-current="page"] > .home-sidebar-item {
+  color: var(--text-nav-selected);
+  background: transparent;
+}
+.home-sidebar-item[aria-current="page"] .ui-icon,
+.home-sidebar-row[aria-current="page"] > .home-sidebar-item .ui-icon {
+  color: var(--icon-nav-selected);
+}
+/* Templates while one of its groups is selected: black label, grey icon;
+   the group itself carries the blue. */
 .home-sidebar-row.is-parent > .home-sidebar-item {
   color: var(--text-primary);
   background: transparent;
 }
-/* Like the editor's panel tabs: the selected item's label goes black, its
-   icon stays a mid grey. */
-.home-sidebar-item[aria-current="page"] .ui-icon,
-.home-sidebar-row[aria-current="page"] > .home-sidebar-item .ui-icon,
 .home-sidebar-row.is-parent > .home-sidebar-item .ui-icon {
   color: var(--text-secondary);
 }
@@ -3133,8 +3262,8 @@ dialog.template-search-dialog:not([open]) { display: none; }
   color: var(--text-primary);
 }
 .home-sidebar-subitem[aria-current="page"] {
-  background: var(--surface-control);
-  color: var(--text-primary);
+  background: var(--surface-nav-selected);
+  color: var(--text-nav-selected);
   font-weight: var(--font-weight-medium);
 }
 .home-sidebar-subitem-label {
@@ -3185,7 +3314,9 @@ dialog.template-search-dialog:not([open]) { display: none; }
 }
 /* Phones have no group list, so Templates stays highlighted for any group. */
 @media (max-width: 760px) {
-  .home-sidebar-row.is-parent { background: var(--surface-control); }
+  .home-sidebar-row.is-parent { background: var(--surface-nav-selected); }
+  .home-sidebar-row.is-parent > .home-sidebar-item { color: var(--text-nav-selected); }
+  .home-sidebar-row.is-parent > .home-sidebar-item .ui-icon { color: var(--icon-nav-selected); }
 }
 
 /* Frame picker: the Background-type segmented control (grey track, sliding

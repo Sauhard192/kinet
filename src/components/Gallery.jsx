@@ -5,7 +5,7 @@ import { searchTemplates } from "../engine/templateSearch.js";
 import { registerThumbnail } from "../engine/thumbnailScheduler.js";
 import { useFavorites } from "../engine/favorites.js";
 import Icon, { IconButton } from "./Icon.jsx";
-import { AccordionHeading, SelectableCard } from "./UI.jsx";
+import { AccordionHeading, EmptyIcon, SelectableCard } from "./UI.jsx";
 export function Thumbnail({ name, size = 240 }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -62,6 +62,7 @@ export default function TemplateBrowser({ current, onSelect, onOpenSearch }) {
       </div>
       {searching && !matches.size && (
         <div className="search-empty" role="status">
+          <EmptyIcon name="search" compact />
           <p>No templates match “{query.trim()}”</p>
           <Button variant="secondary" onClick={() => setQuery("")}>Clear search</Button>
         </div>

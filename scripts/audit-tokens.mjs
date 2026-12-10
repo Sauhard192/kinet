@@ -50,8 +50,12 @@ for (const { path, text } of sources) {
 }
 for (const name of used)
   if (!definitions.has(name)) errors.push(`Undefined token: ${name}`);
+// Palette shades (--brand-500 etc.) are defined as full scales up front, so
+// unused steps are expected there; every other token must be used.
+const PALETTE_SHADE = /^--(?:neutral|brand|red|amber|green|pink)-\d+$/;
 for (const name of definitions.keys())
-  if (!used.has(name)) errors.push(`Unused token: ${name}`);
+  if (!used.has(name) && !PALETTE_SHADE.test(name))
+    errors.push(`Unused token: ${name}`);
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exitCode = 1;

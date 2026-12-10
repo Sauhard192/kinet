@@ -66,7 +66,7 @@ function PreviewCanvas({ project }) {
 
 // Home page template preview: look first, then start a project on purpose.
 // templates: the cards currently shown, in order, for previous / next.
-export default function TemplatePreview({ templates, name, onChange, onClose, onUse, busy, onFavoriteAdded }) {
+export default function TemplatePreview({ templates, name, onChange, onClose, onUse, busy }) {
   const favorites = useFavorites();
   const index = templates.findIndex((t) => t.name === name);
   const current = templates[index];
@@ -123,7 +123,6 @@ export default function TemplatePreview({ templates, name, onChange, onClose, on
                 toggleFavorite(name);
                 if (favorite) return;
                 popHeart(button, { ring: false });
-                onFavoriteAdded();
               }}
             />
             {templates.length > 1 && (

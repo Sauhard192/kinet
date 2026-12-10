@@ -2,6 +2,20 @@ import React, { useEffect, useLayoutEffect, useRef } from "react";
 import Button from "./Button.jsx";
 import Icon from "./Icon.jsx";
 
+/* Empty-state art: three template cards that fan out, with the state's
+   icon in a round badge in front. Compact for narrow panels; tone
+   "favorite" tints the badge like the hearts. */
+export function EmptyIcon({ name, compact = false, tone = "brand" }) {
+  return (
+    <span className={`empty-art empty-art--${tone}${compact ? " empty-art--compact" : ""}`} aria-hidden="true">
+      <i className="empty-card" />
+      <i className="empty-card" />
+      <i className="empty-card" />
+      <span className="empty-badge"><Icon name={name} size="var(--icon-size-empty)" /></span>
+    </span>
+  );
+}
+
 export function PanelHeading({ title, onClose }) {
   return (
     <div className="panel-heading text-panel-title">

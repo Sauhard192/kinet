@@ -4,7 +4,7 @@ import Button from "./components/Button.jsx";
 import HoverTooltip from "./components/HoverTooltip.jsx";
 import Brand from "./components/Brand.jsx";
 import ProjectsPage from "./components/ProjectsPage.jsx";
-import { libraryInitialized, markLibraryInitialized, listProjects, putProject, removeProject, activeProjectId, setActiveProjectId, projectBytes, PROJECT_STORAGE_LIMIT } from "./engine/projectLibrary.js";
+import { libraryInitialized, markLibraryInitialized, listProjects, putProject, removeProject, activeProjectId, setActiveProjectId, projectBytes, PROJECT_STORAGE_LIMIT, newProjectId } from "./engine/projectLibrary.js";
 import { normalizeControlValue } from "./engine/controls.js";
 import React, { useEffect, useRef, useState } from "react";
 import LeftPanel from "./components/LeftPanel.jsx";
@@ -351,7 +351,7 @@ export default function App() {
   });
   const addProject = async (next) => {
     await persistCurrent();
-    const id = crypto.randomUUID();
+    const id = newProjectId();
     await putProject(id, next);
     updateRecords(await listProjects());
     installProject(id, next);
@@ -360,7 +360,7 @@ export default function App() {
   // Start a new project as a draft (see `draft`): saved on its first change.
   // template: a template name, or null for a blank project. The tab
   // remembers the draft, so a refresh reopens the same one.
-  const startDraft = (template, id = crypto.randomUUID()) => {
+  const startDraft = (template, id = newProjectId()) => {
     const next = template ? switchTemplate(initialProject(), template) : initialProject();
     draft.current = { id, project: next, template };
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ id, template })); } catch {}
@@ -588,7 +588,7 @@ export default function App() {
         onRename={renameProject} onDelete={deleteProject} onDownload={downloadProject}
         onDuplicate={(id) => libraryAction(async () => {
           const row = recordsRef.current.find((item) => item.id === id);
-          await putProject(crypto.randomUUID(), { ...row.project, name: `${row.project.name || "Untitled showcase"} copy` });
+          await putProject(newProjectId(), { ...row.project, name: `${row.project.name || "Untitled showcase"} copy` });
           updateRecords(await listProjects());
         })} /> : <>
       <header className="topbar">

@@ -8,6 +8,18 @@ import { freePlacement } from "../engine/logo.js";
 import LogoOverlay from "./LogoOverlay.jsx";
 // Smoother 3D edges on desktop; phones skip it to keep playback fast.
 const STAGE_SUPERSAMPLE = matchMedia("(pointer: fine)").matches ? 2 : 1;
+// Phones and tablets: the preview renders at no more than 2x density (a
+// phone's 2.6-3x costs up to twice the pixels for little visible gain), and
+// faded cards take the lighter draw path. Exports are unaffected.
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+const MAX_DENSITY = TOUCH ? 2 : Infinity;
+// Adaptive preview resolution: while playing, if frames keep arriving slower
+// than this (under 25fps), the preview drops its resolution a step, down to
+// MIN_RENDER_SCALE. It resets on a new template or a resize. Kept below 30fps
+// so a battery saver's 30fps cap isn't mistaken for a slow device.
+const SLOW_FRAME_MS = 40;
+const RENDER_SCALE_STEP = 0.8;
+const MIN_RENDER_SCALE = 0.5;
 
 export default function Stage({
   project,
@@ -39,6 +51,9 @@ export default function Stage({
   // the browser never has to shrink it (which made thin lines flicker and
   // edges look jagged). Exports render separately at full size.
   const [pixels, setPixels] = useState(null);
+  // Fraction of `pixels` the preview renders at (see SLOW_FRAME_MS).
+  const [renderScale, setRenderScale] = useState(1);
+  useEffect(() => setRenderScale(1), [project.template, pixels]);
   // Slot-name tooltip for the card under the mouse; hidden while dragging.
   const [tipSlot, setTipSlot] = useState(-1);
   const [dragging, setDragging] = useState(false);
@@ -105,6 +120,11 @@ export default function Stage({
   useEffect(() => {
     if (!ready) return;
     let frame;
+    // Frame pacing while playing: smoothed gap between drawn frames.
+    let lastPlayDraw = 0,
+      pace = 0,
+      paced = 0,
+      lastScaleDrop = 0;
     let lastProject,
       lastTime,
       lastSize,
@@ -147,14 +167,29 @@ export default function Stage({
             c.height,
             projectRef.current,
             clock.current.time,
-            { hitboxes: hits.current, focusSlot: latest.current.focusSlot, supersample: STAGE_SUPERSAMPLE },
+            { hitboxes: hits.current, focusSlot: latest.current.focusSlot, supersample: STAGE_SUPERSAMPLE, lite: TOUCH },
           );
         } catch (error) {
           setRenderError(error.message);
           setReady(false);
           return;
         }
-        lastDraw = performance.now();
+        const now = performance.now();
+        if (lastTime !== clock.current.time && lastPlayDraw && document.visibilityState === "visible") {
+          const gap = now - lastPlayDraw;
+          // Ignore pauses (tab switches, the first frame after a seek).
+          if (gap < 100) {
+            pace = paced ? pace * 0.9 + gap * 0.1 : gap;
+            paced++;
+          }
+          if (paced > 45 && pace > SLOW_FRAME_MS && now - lastScaleDrop > 1500) {
+            setRenderScale((s) => Math.max(MIN_RENDER_SCALE, s * RENDER_SCALE_STEP));
+            lastScaleDrop = now;
+            pace = paced = 0;
+          }
+        }
+        lastPlayDraw = lastTime !== clock.current.time ? now : 0;
+        lastDraw = now;
         lastProject = projectRef.current;
         lastTime = clock.current.time;
         lastSize = c.width + "x" + c.height;
@@ -180,7 +215,8 @@ export default function Stage({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const measure = (entry) => {
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = window.devicePixelRatio || 1,
+        density = Math.min(dpr, MAX_DENSITY) / dpr;
       const exact = entry?.devicePixelContentBoxSize?.[0];
       const box = entry?.contentRect || canvas.getBoundingClientRect();
       // Prefer the browser's exact pixel size; fall back to CSS size × density
@@ -188,8 +224,11 @@ export default function Stage({
       const near = (a, b) => a && Math.abs(a - b) <= 2;
       const width = Math.round(near(exact?.inlineSize, box.width * dpr) ? exact.inlineSize : box.width * dpr),
         height = Math.round(near(exact?.blockSize, box.height * dpr) ? exact.blockSize : box.height * dpr);
-      if (width > 0 && height > 0)
-        setPixels((p) => (p && p.width === width && p.height === height ? p : { width, height }));
+      if (width > 0 && height > 0) {
+        const w = Math.round(width * density),
+          h = Math.round(height * density);
+        setPixels((p) => (p && p.width === w && p.height === h ? p : { width: w, height: h }));
+      }
     };
     const observer = new ResizeObserver((entries) => measure(entries[0]));
     try {
@@ -214,8 +253,8 @@ export default function Stage({
   const ratio = ratios[project.ratio];
   const stageWidth = Math.min(bounds.width, bounds.height * ratio);
   // Until the canvas is measured, fall back to the old fixed 1920px size.
-  const canvasWidth = pixels?.width || Math.round(1920 * (ratio >= 1 ? 1 : ratio)),
-    canvasHeight = pixels?.height || Math.round(1920 * (ratio >= 1 ? 1 / ratio : 1));
+  const canvasWidth = pixels ? Math.round(pixels.width * renderScale) : Math.round(1920 * (ratio >= 1 ? 1 : ratio)),
+    canvasHeight = pixels ? Math.round(pixels.height * renderScale) : Math.round(1920 * (ratio >= 1 ? 1 / ratio : 1));
   return (
     <div className="stage-area" ref={wrap}>
       <div className="preview-frame" style={{ width: stageWidth }}>

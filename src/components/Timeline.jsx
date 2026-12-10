@@ -26,7 +26,7 @@ export default function Timeline({
     <div className="timeline">
       <div className="transport">
         <IconButton
-          variant="primary"
+          variant="strong"
           name={playing ? "pause" : "play"}
           label={playing ? "Pause (Space)" : "Play (Space)"}
           onClick={() => setPlaying(!playing)}

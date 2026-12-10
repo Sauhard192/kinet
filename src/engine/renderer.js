@@ -69,6 +69,9 @@ function cropFrom(img, level, crop) {
 }
 // Scratch layer for blending faded cards, reused by every card.
 let layer;
+// Lighter drawing for touch-device previews (render's `lite` option): faded
+// cards skip the two-copy blend through `layer`.
+let lite = false;
 // Layer for a faded bent card's slices (see render), and one for tinting
 // its shadow.
 let sliceLayer, tintLayer;
@@ -113,7 +116,8 @@ function drawCard(ctx, img, crop, w, h, part = null) {
   // A faded strip of a card (bent cards draw as many strips) uses the nearer
   // copy alone. Blending through the layer below costs a clear, two draws and
   // a copy per strip, which made curved templates far too slow on phones.
-  if (part) {
+  // Phone previews do the same for whole faded cards (see `lite`).
+  if (part || lite) {
     ctx.drawImage(...(mix < 0.5 ? near : far), ...dest);
     return;
   }
@@ -291,8 +295,9 @@ export function render(
   height,
   project,
   time,
-  { mono = false, hitboxes = [], focusSlot = -1 } = {},
+  { mono = false, hitboxes = [], focusSlot = -1, lite: liteDraw = false } = {},
 ) {
+  lite = liteDraw;
   const s = settingsAt(project, time);
   const shadow = shadowStyle(project, s, width, height);
   ctx.clearRect(0, 0, width, height);

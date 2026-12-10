@@ -8,7 +8,7 @@ The application keeps two CSS files: `src/styles/tokens.css` and `src/styles/sty
 
 `styles.css` holds typography, base elements, layout, component rules and responsive treatment. No styling framework or component stylesheet hierarchy is required.
 
-Shared React parts are `Button.jsx` and `UI.jsx` (PanelHeading, AccordionHeading, Field, SelectableCard). They preserve native buttons/labels and existing event handlers. Feature components continue to own application state, uploads, selection, slider validation and drag/drop. IconButton uses the same Button component. Button variants are quiet, secondary, primary and export; feature classes provide layout only where possible.
+Shared React parts are `Button.jsx` and `UI.jsx` (PanelHeading, AccordionHeading, Field, SelectableCard). They preserve native buttons/labels and existing event handlers. Feature components continue to own application state, uploads, selection, slider validation and drag/drop. IconButton uses the same Button component. Button variants are tertiary (quiet), secondary, strong and primary; feature classes provide layout only where possible. Each screen has one primary (brand blue) button for its main action; strong (solid near-black) is for a section's own main control, such as Play, so it doesn't compete with it.
 
 ## Interaction contract
 
@@ -21,7 +21,7 @@ Shared React parts are `Button.jsx` and `UI.jsx` (PanelHeading, AccordionHeading
 - Invalid: error treatment and existing explanatory text.
 - Disabled: subdued controls with native disabled semantics.
 - Stage selection: objects selected on the preview itself (the logo) get a blue `--stage-selection` bounding box, corner handles and snap guides, so they read against any composition. While the logo moves, its margin edge shows as a red `--stage-margin` outline. Panel selection stays black.
-- Brand: orange/pink is reserved for the Export gradient. Document artwork colors remain independent.
+- Brand: blue (`--action-primary`, brand 500) marks primary buttons only. Controls that are "on" (slider fills, switches, checkboxes, selected pills, drag insertion lines) use the neutral `--control-active`. Document artwork colors remain independent.
 
 ## Density and typography
 
@@ -29,11 +29,30 @@ Desktop control sizes are 24px small, 28px default and 32px comfortable. Full-wi
 
 Normal spacing follows a 4px rhythm. 1px/2px allowances are optical adjustments; 10px is an intentional compact row exception. Panel heading/content padding and scrollbar insets have separate shared roles. Rounded controls/cards use 8px; canvas 12px; panels 16px.
 
-Typography classes define family, size, weight, line height and tracking together. Numeric editors use tabular figures. Mobile numeric text remains larger. Tiny badges and micro labels retain their explicit roles rather than forcing all text into the same size.
+Typography classes define family, size, weight, line height and tracking together. Numeric editors use tabular figures. Mobile numeric text remains larger. The type scale is six sizes: 11, 12, 13, 16, 20 and 24px. Nothing is smaller than 11px. Panel titles share the 13px body size and stand out by weight; within the compact UI, hierarchy comes from weight and colour rather than one-pixel size steps.
 
 ## Colour
 
-Neutrals are cool greys (Refactoring UI): one blue-leaning hue (~218°) across the scale, with more saturation at the light and dark ends (~17–20%) than in the mid greys (~8–10%), and a near-black blue-grey instead of true black. Each step keeps the lightness of the original grey scale, so contrast and hierarchy are unchanged; secondary text (`--neutral-500`, #6b7280) is 4.8:1 on white.
+Following Refactoring UI, every shade is defined up front in `tokens.css`; never derive one with `color-mix()` (the only exception is the translucent banner-button hover). Scales run 100 (lightest, tinted backgrounds) to 900 (darkest, text), with 500 as the base that works as a button background. Saturation rises toward the light and dark ends.
+
+| Scale | Shades | Use |
+|---|---|---|
+| `neutral` | 0, 50–900 | Cool greys (~218°), no true black. Almost everything. |
+| `brand` | 100–900 | Blue matched to the landing site (500 `#1668f2`, 600 `#0e58d4`, 100 `#eaf2ff`). Primary buttons. |
+| `red`, `amber`, `green` | 100, 300, 500, 700, 900 | Danger, warning, success. Light shade for backgrounds, dark shade for text on them. |
+| `pink` | 100, 400, 500 | Favourite hearts. |
+
+Unused shades are expected and the token audit allows them; add a new shade only when no existing one works. Key contrasts on white: secondary text (neutral 600) 5.7:1, brand 500 button 4.9:1. Warning text on its background (amber 900 on 100) is 7:1.
+
+## Borders and elevation
+
+Borders are used where they carry meaning or help a dense panel scan, not by default:
+
+- Properties sections are split by a quiet `--border-subtle` line.
+- Selection, focus and invalid states keep their rings.
+- Fields (inputs, selects, search) are filled with `--surface-control` and show a border only on focus or error. On the grey page they are white instead.
+- Cards on the grey page (templates, projects) have no border; they lift with `--shadow-canvas` on hover.
+- Floating surfaces (menus, tooltips, colour picker, toasts, notices) use `--shadow-popover`, whose faint ring stands in for a border.
 
 ## Breakpoints
 

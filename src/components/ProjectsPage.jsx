@@ -7,9 +7,9 @@ import { groups, ratios } from "../engine/model.js";
 import { prepareMedia } from "../engine/renderer.js";
 import { draw, prepareRenderer } from "../engine/renderEngine.js";
 import { PROJECT_STORAGE_LIMIT } from "../engine/projectLibrary.js";
-import TemplatesView, { popHeart } from "./TemplatesView.jsx";
+import TemplatesView from "./TemplatesView.jsx";
 import { groupLabel } from "./Gallery.jsx";
-import { useFavorites } from "../engine/favorites.js";
+import { EmptyIcon } from "./UI.jsx";
 
 const GROUPS_OPEN = "kinet-home-template-groups-open";
 const templateCount = groups.reduce((sum, g) => sum + g.items.length, 0);
@@ -78,26 +78,8 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
   useEffect(() => {
     if (isGroup && !groupsOpen) setGroupsOpen(true);
   }, [isGroup, filter]);
-  const favorites = useFavorites();
-  // After a card's heart pops, the sidebar's Favourites item answers a beat
-  // later with its own heart pop, and its count ticks up then.
-  const favoritesItem = useRef(null);
-  const [pendingFavorites, setPendingFavorites] = useState(0);
-  const timers = useRef([]);
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const answerFavorite = () => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    setPendingFavorites((n) => n + 1);
-    timers.current.push(setTimeout(() => {
-      setPendingFavorites((n) => Math.max(0, n - 1));
-      const item = favoritesItem.current;
-      if (!item) return;
-      popHeart(item, { ring: false });
-    }, 320));
-  };
   const showTemplates = (value) => setFilter(value);
   const templateGroups = groups.map((g) => ({ value: g.name, label: groupLabel(g.name), count: g.items.length }));
-  const onFavorites = tab === "templates" && filter === "favorites";
   const [action, setAction] = useState(null), [name, setName] = useState("");
   const [working, setWorking] = useState(false), [actionError, setActionError] = useState("");
   const pageRef = useRef(null);
@@ -161,7 +143,7 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
           {/* Templates: the row opens All templates; its chevron only shows or
               hides the group list underneath. */}
           <div
-            className={`home-sidebar-row${tab === "templates" && filter !== "all" && !onFavorites ? " is-parent" : ""}`}
+            className={`home-sidebar-row${tab === "templates" && filter !== "all" ? " is-parent" : ""}`}
             aria-current={tab === "templates" && filter === "all" ? "page" : undefined}
           >
             <button type="button" className="home-sidebar-item" onClick={() => showTemplates("all")}>
@@ -198,23 +180,10 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
           </div>
         </div>
       ))}
-      {/* Favourites: its own top-level item, opening the Templates page
-          filtered to the hearted templates. */}
-      <button
-        ref={favoritesItem}
-        type="button"
-        className="home-sidebar-item home-sidebar-favorites"
-        aria-current={onFavorites ? "page" : undefined}
-        onClick={() => showTemplates("favorites")}
-      >
-        <Icon name="heart" />
-        Favourites
-        <span className="home-sidebar-count">{Math.max(0, favorites.length - pendingFavorites)}</span>
-      </button>
       </div>
     </nav>
     <div key={tab} className="projects-page-content home-tab-body">
-      {tab === "templates" ? <TemplatesView busy={busy} onUse={onUseTemplate} filter={filter} onFilter={setFilter} onFavoriteAdded={answerFavorite} /> : <>
+      {tab === "templates" ? <TemplatesView busy={busy} onUse={onUseTemplate} filter={filter} onFilter={setFilter} /> : <>
       <div className="projects-page-heading">
         <h1>Projects <span>{records.length}</span></h1>
         <div className="projects-page-actions">
@@ -231,7 +200,7 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
         <p className="projects-storage-note text-helper">Saved in this browser only. Use Save in the editor to keep a backup file.</p>
       </div>
       {error && <div className="projects-notice" role="alert"><span>{error}</span><IconButton name="close" label="Dismiss warning" onClick={onDismissError} /></div>}
-      {records.length === 0 ? <div className="projects-empty"><h2>Your projects belong here</h2><p>Create a project or import a project file to get started.</p><Button variant="primary" size="lg" disabled={busy} onClick={onNew}><Icon name="plus" />Create project</Button></div> :
+      {records.length === 0 ? <div className="projects-empty"><EmptyIcon name="folder" /><h2>Your projects belong here</h2><p>Create a project or import a project file to get started.</p><Button variant="primary" size="lg" disabled={busy} onClick={onNew}><Icon name="plus" />Create project</Button></div> :
         <div className="projects-grid">{sorted.map((record) => <article className="project-library-card" key={record.id}>
           <button className="project-library-open" disabled={busy} onClick={() => onOpen(record.id)} aria-label={`Open ${record.project.name}`}>
             <Preview project={record.project} />
