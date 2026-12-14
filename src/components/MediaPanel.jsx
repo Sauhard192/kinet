@@ -184,7 +184,7 @@ export default function MediaPanel({
         finishDrag();
       }}
     >
-      <Button variant="secondary" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
+      <Button variant="tonal" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
       <div className="media-count">
         <span>Number of images</span>
         <div className="media-count-controls">
@@ -294,7 +294,12 @@ export default function MediaPanel({
               </Button>
               <Button
                 className="slot-info"
-                onClick={() => onSelect(selected === i ? -1 : i)}
+                // An empty slot opens the file picker; a filled one only
+                // toggles selection, so its image stays.
+                onClick={() => {
+                  if (project.media[i]) onSelect(selected === i ? -1 : i);
+                  else onMedia(i);
+                }}
               >
                 <strong>Slot {i + 1}</strong>
                 <span>

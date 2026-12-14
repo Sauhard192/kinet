@@ -37,6 +37,9 @@ export default function LeftPanel({ tab, onTab, onClose, templates, media }) {
     >
       <OverlayScrollbar scrollRef={panelRef} />
       <div className="panel-heading panel-tabs">
+        {/* Phones and tablets: the bottom bar picks the tab, so the sheet shows
+            a plain title instead of the tab switch. */}
+        <span className="panel-sheet-title text-panel-title">{tab === "media" ? "Media" : "Templates"}</span>
         <SegmentedControl
           label="Left panel"
           items={[

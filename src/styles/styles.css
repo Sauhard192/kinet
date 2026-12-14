@@ -162,6 +162,21 @@ h3 {
   border-radius: var(--radius-panel);
   gap: var(--space-3);
 }
+/* Editor home control: the wordmark as a button back to Projects. The
+   negative margin keeps the wordmark where the plain logo sat. */
+.topbar-home {
+  margin-left: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+}
+.topbar-home__logo {
+  font-size: var(--text-display-size);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-display);
+  color: var(--text-primary);
+}
+@media (max-width: 1024px) {
+  .topbar-home__logo { font-size: var(--text-heading-size); }
+}
 .topbar-separator {
   flex: 0 0 var(--border-width-default);
   height: var(--space-6);
@@ -728,13 +743,10 @@ h3 {
 .group-heading:hover .count {
   opacity: inherit;
 }
-.upload-background.ui-button--tertiary {
+.upload-background {
   width: 100%;
   /* Same height as the panel's other buttons. */
   padding: var(--control-padding-block) var(--space-2);
-  border: var(--border-width-default) dashed var(--border-default);
-  
-  color: var(--text-secondary);
   flex-wrap: wrap;
   margin-top: var(--space-2);
 }
@@ -967,6 +979,29 @@ kbd {
 .toast--error :is(svg, .ui-icon) {
   color: var(--feedback-danger);
 }
+/* Enter: rise and settle. Exit (.toast--leaving): drop and fade; its length
+   matches TOAST_EXIT_MS in App.jsx. Transforms keep translateX(-50%) so the
+   toast stays centred while it moves. */
+.toast {
+  animation: toast-in var(--duration-settle) var(--ease-settle) both;
+}
+.toast--leaving {
+  animation: toast-out 0.18s var(--ease-standard) both;
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translate(-50%, var(--space-4)) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  to { opacity: 0; transform: translate(-50%, var(--space-2)) scale(0.98); }
+}
+@keyframes toast-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes toast-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation-name: toast-fade-in; animation-timing-function: linear; }
+  .toast--leaving { animation-name: toast-fade-out; }
+}
 @media (min-width: 1700px) {
   .editor {
     grid-template-columns: 276px minmax(0, 1fr) 348px;
@@ -1059,17 +1094,6 @@ kbd {
   .mobile-nav > button.active {
     color: var(--text-selected);
     font-weight: var(--font-weight-semibold);
-  }
-  .mobile-history {
-    display: flex;
-  }
-  .mobile-history button {
-    width: var(--control-height-comfortable);
-    height: var(--control-height-comfortable);
-  }
-
-  .history-buttons {
-    display: none;
   }
   .project-name {
     max-width: 190px;
@@ -1179,6 +1203,161 @@ kbd {
   .brand {
     gap: var(--space-0);
   }
+}
+/* ── Mobile editor (phones and tablets) ───────────────────────────────
+   Modelled on mobile video editors (CapCut, Instagram Edits, Canva):
+   - undo/redo in the top bar (as in Canva and Edits; beside play they
+     read as playback controls);
+   - transport: time on the left, play in the middle, the scrubber full
+     width below;
+   - bottom bar: three even tabs, icon over label;
+   - panels are bottom sheets with a grab handle and title. Drag the handle
+     down to close, up for full height (useSheetDrag.js). */
+.panel-sheet-title { display: none; }
+@media (max-width: 1024px) {
+  .editor {
+    /* Room for the home indicator on phones without a home button. */
+    --layout-mobile-bar-height: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  .editor:is(.show-templates, .show-media, .show-properties) {
+    grid-template-rows: 60px minmax(0, 1fr) minmax(0, 1.25fr) var(--layout-mobile-bar-height);
+  }
+  /* Full-height sheet: it takes the preview's place. */
+  .editor.sheet-full {
+    grid-template-rows: 60px minmax(0, 1fr) var(--layout-mobile-bar-height);
+  }
+  .editor.sheet-full .workspace { display: none; }
+  .editor.sheet-full :is(.gallery, .properties) { grid-row: 2; }
+  .editor.sheet-full .mobile-nav { grid-row: 3; }
+
+  .transport {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas:
+      "time play ."
+      "scrub scrub scrub";
+    align-items: center;
+    row-gap: var(--space-1);
+    height: auto;
+    padding: var(--space-2) var(--space-4) var(--space-3);
+  }
+  .transport-play { grid-area: play; }
+  /* Dragging the scrubber to the start does the same on touch screens. */
+  .transport-restart { display: none; }
+  .transport input { grid-area: scrub; width: 100%; }
+  .transport .time-label {
+    grid-area: time;
+    justify-self: start;
+    min-width: 0;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+  .mobile-nav {
+    justify-content: space-around;
+    padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px);
+  }
+  .mobile-nav > button {
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-0-50);
+    height: 100%;
+    font-size: var(--text-caption-size);
+  }
+
+  /* Sheets: a sticky heading with a grab handle; its title replaces the
+     desktop tab switch, which the bottom bar does here. */
+  .show-templates .gallery,
+  .show-media .gallery,
+  .show-properties .properties {
+    animation: sheet-in var(--duration-settle) var(--ease-enter) both;
+    transition: transform var(--duration-enter) var(--ease-enter);
+  }
+  :is(.gallery, .properties).is-dragging { transition: none; }
+  .gallery > .panel-heading,
+  .properties > .panel-heading {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    padding-top: var(--space-5);
+    padding-bottom: var(--space-2);
+    background: var(--surface-panel);
+    cursor: grab;
+    touch-action: none;
+  }
+  .gallery > .panel-heading::before,
+  .properties > .panel-heading::before {
+    content: "";
+    position: absolute;
+    top: var(--space-2);
+    left: 50%;
+    width: 36px;
+    height: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--border-default);
+    transform: translateX(-50%);
+  }
+  .panel-tabs .choices { display: none; }
+  .panel-sheet-title { display: block; }
+}
+@keyframes sheet-in {
+  from { opacity: 0; transform: translateY(var(--space-6)); }
+}
+/* Phones: edge-to-edge bars like a native app, a sheet that rises from the
+   bottom bar, and Export as a labelled pill. */
+@media (max-width: 760px) {
+  .editor { padding: 0; gap: 0; }
+  /* The workspace too: its rounded corners would clip the playback bar's
+     bottom corners while the top stays square. */
+  .topbar,
+  .workspace,
+  .transport,
+  .mobile-nav {
+    margin: 0;
+    border-radius: 0;
+  }
+  /* Playback bar: content lines up with the 16px edges. */
+  .transport {
+    row-gap: 0;
+    padding: var(--space-2) var(--space-4);
+  }
+  /* Undo/redo in the top bar: plain icons (no outline) so the bar stays
+     light next to the Export pill; touch targets stay 44px. */
+  .history-buttons { gap: 0; }
+  .history-buttons .ui-button--secondary { border-color: transparent; background: transparent; }
+  .transport .time-label {
+    color: var(--text-secondary);
+    font-size: var(--text-label-size);
+  }
+  /* Flush with the sheet below when a panel is open (overrides the inset
+     the tablet layout gives it). */
+  .editor:is(.show-templates, .show-media, .show-properties) .transport {
+    margin: 0;
+    padding-block: var(--space-1);
+  }
+  .topbar { border-bottom: var(--border-width-default) solid var(--border-subtle); }
+  .mobile-nav { border-top: var(--border-width-default) solid var(--border-subtle); }
+  .stage-area { padding: var(--space-4); }
+  .show-templates .gallery,
+  .show-media .gallery,
+  .show-properties .properties {
+    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    box-shadow: 0 -8px 24px var(--alpha-shadow);
+    position: relative;
+    z-index: 1;
+  }
+  .project-name { flex: 1 1 auto; width: auto; }
+  .export-button {
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-pill);
+    align-self: center;
+    min-height: var(--control-height-comfortable);
+  }
+  .export-button > span:not(.ui-icon) { display: inline; }
+  .export-button > .ui-icon { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.gallery, .properties) { animation: none !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1591,6 +1770,9 @@ kbd {
 .ui-button--strong:hover:not(:disabled) { background: var(--control-active-hover); }
 .ui-button--secondary { border-color: var(--border-default); background: var(--surface-panel); color: var(--text-primary); }
 .ui-button--secondary:hover:not(:disabled) { background: var(--surface-control); border-color: var(--border-hover); }
+.ui-button--tonal { border-color: transparent; background: var(--action-tonal); color: var(--text-on-tonal); font-weight: var(--font-weight-medium); }
+.ui-button--tonal .ui-icon { color: var(--icon-on-tonal); }
+.ui-button--tonal:hover:not(:disabled) { background: var(--action-tonal-hover); }
 .selectable-card.selected,
 .selectable-card.selected:hover {
   border-color: var(--border-selected);
@@ -1916,7 +2098,7 @@ kbd {
 .project-library-name { display: block; padding: var(--space-4) var(--space-1) var(--space-2); font-size: var(--text-title-size); font-weight: var(--font-weight-semibold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .project-library-meta { display: flex; gap: var(--space-2); align-items: center; color: var(--text-secondary); font-size: var(--text-caption-size); padding-inline: var(--space-1); }
 .project-library-details { display: inline-flex; gap: var(--space-1); white-space: nowrap; }
-.project-current { padding: var(--space-1) var(--space-2); border-radius: var(--radius-small); background: var(--surface-control); color: var(--text-primary); }
+.project-current { padding: var(--space-1) var(--space-2); border-radius: var(--radius-small); background: var(--surface-nav-selected); color: var(--text-nav-selected); }
 .project-card-menu { position: relative; margin-left: auto; }
 .project-card-menu summary { display: flex; align-items: center; justify-content: center; width: var(--control-height-comfortable); min-height: var(--control-height-comfortable); cursor: pointer; list-style: none; border-radius: var(--radius-control); }
 .project-card-menu summary::-webkit-details-marker { display: none; }
@@ -2006,6 +2188,11 @@ kbd {
 @keyframes empty-pop {
   from { transform: scale(0); }
 }
+/* On a refresh the loading screen covers the page: hold the fan-out until it
+   has gone, so the animation plays where it can be seen. */
+body:has(.loading-screen) :is(.empty-card, .empty-badge) {
+  animation-play-state: paused;
+}
 @media (prefers-reduced-motion: reduce) {
   .empty-card, .empty-badge { animation: none; }
 }
@@ -2043,7 +2230,64 @@ kbd {
   .project-card-menu summary { min-width: var(--control-height-touch); min-height: var(--control-height-touch); }
 }
 
-.library-loading { position: fixed; inset: 0; z-index: var(--z-index-toast); display: grid; place-items: center; background: var(--surface-workspace); color: var(--text-secondary); }
+/* Loading screen: the kinet logo above a bar. Opening a project has no
+   measurable steps, so the fill eases toward 90% by itself (quick start, long
+   gentle slow-down, like a real load). When done (.loading-screen--done) the
+   ::after layer fills to the end from wherever the bar reached, then the
+   screen fades. Timings match MIN_VISIBLE_MS and FINISH_MS in LoadingScreen.jsx. */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-index-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-5);
+  background: var(--surface-workspace);
+  transition: opacity 0.25s ease-out 0.3s;
+}
+.loading-screen__logo {
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--tracking-display);
+  color: var(--text-primary);
+}
+.loading-screen__track {
+  position: relative;
+  width: min(200px, 60vw);
+  height: var(--space-1);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border-default);
+}
+.loading-screen__fill,
+.loading-screen__track::after {
+  position: absolute;
+  inset: 0;
+  background: var(--action-primary);
+  transform-origin: left center;
+}
+.loading-screen__fill {
+  animation: loading-fill 2.4s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+.loading-screen__track::after {
+  content: "";
+  transform: scaleX(0);
+}
+.loading-screen--done .loading-screen__track::after {
+  animation: loading-finish 0.3s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.loading-screen--done {
+  opacity: 0;
+}
+@keyframes loading-fill {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(0.9); }
+}
+@keyframes loading-finish {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
 
 /* Bulk upload uses the shared modal action sizing and spacing. */
 .modal-actions--stacked {
@@ -2766,11 +3010,15 @@ dialog.template-search-dialog:not([open]) { display: none; }
   overflow-y: auto;
   padding: var(--space-5) var(--space-5) var(--space-16);
 }
+/* Switching home pages (Projects, Templates, a template group) is a short
+   fade only, like switching tabs in a native app. No transform: it would make
+   the page the frame for the fixed elements inside it (the phone's floating
+   Import / New project buttons), so they'd start in the wrong place and snap. */
 .home-tab-body {
-  animation: home-tab-in var(--duration-enter) var(--ease-enter);
+  animation: home-tab-in 0.15s ease-out;
 }
 @keyframes home-tab-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; }
 }
 .home-template-search {
   width: min(100%, 280px);

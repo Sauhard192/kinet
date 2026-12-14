@@ -30,7 +30,7 @@ export default function LogoControls({ logo, change, onLogo, onMarginPreview = (
   if (!logo)
     return (
       <>
-        <Button className="upload-background" onClick={() => onLogo()} {...acceptDrop}>
+        <Button variant="tonal" className="upload-background" onClick={() => onLogo()} {...acceptDrop}>
           <Icon name="image" />
           Add logo
         </Button>

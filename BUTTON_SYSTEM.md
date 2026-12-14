@@ -6,6 +6,7 @@
 | --- | --- | --- |
 | primary | Solid black with white content | Export, Save, Play/Pause, completion OK |
 | secondary | Neutral outlined | Cancel, Undo, Redo, Restart |
+| tonal | Light blue fill, dark blue text, no border | Important "add content" actions below the main one: Upload images, Add logo, Upload background |
 | tertiary | Text/icon without visible border; neutral hover | Close and low-emphasis actions |
 
 | Size | Button minimum height | IconButton dimensions |

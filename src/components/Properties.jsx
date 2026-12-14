@@ -189,7 +189,7 @@ export default function Properties({
           onChange={(v) => change((p) => ({ ...p, bgMode: v }))}
         />
         {project.bgMode === "Image" ? (
-          <Button className="upload-background" onClick={onBackground}>
+          <Button variant="tonal" className="upload-background" onClick={onBackground}>
             <Icon name="image" />
             {project.bgImage ? "Replace background" : "Upload background"}
           </Button>

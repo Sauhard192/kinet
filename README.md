@@ -60,3 +60,5 @@ Kinet needs a recent desktop browser with WebGL for the 3D templates. Unsupporte
 ## License
 
 [MIT](LICENSE): use, change and share it however you like.
+
+Kinet includes third-party software under other licences, notably the FFmpeg fallback encoder (GPL-2.0-or-later) and Mediabunny (MPL-2.0). See [third-party notices](public/third-party-notices.txt); the same file is served with the site at `/third-party-notices.txt`.

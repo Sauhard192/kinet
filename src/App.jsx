@@ -2,11 +2,10 @@ import { importImages, uploadSlots } from "./engine/mediaImport.js";
 import { newLogo } from "./engine/logo.js";
 import Button from "./components/Button.jsx";
 import HoverTooltip from "./components/HoverTooltip.jsx";
-import Brand from "./components/Brand.jsx";
 import ProjectsPage from "./components/ProjectsPage.jsx";
 import { libraryInitialized, markLibraryInitialized, listProjects, putProject, removeProject, activeProjectId, setActiveProjectId, projectBytes, PROJECT_STORAGE_LIMIT, newProjectId } from "./engine/projectLibrary.js";
 import { normalizeControlValue } from "./engine/controls.js";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import LeftPanel from "./components/LeftPanel.jsx";
 import { navigate, useRoute } from "./router.js";
 import TemplateSearch from "./components/TemplateSearch.jsx";
@@ -23,9 +22,14 @@ import {
 } from "./engine/model.js";
 import { chooseSaveFile, writeSaveFile } from "./engine/saveFile.js";
 import ExportModal from "./components/ExportModal.jsx";
+import LoadingScreen from "./components/LoadingScreen.jsx";
+import useSheetDrag from "./components/useSheetDrag.js";
+import { scrubTarget } from "./engine/scrub.js";
 const STORAGE = "kinet-local-project-v1";
 const RECENT_TEMPLATES = "kinet-recent-templates";
 const LEFT_TAB = "kinet-left-tab";
+// Matches the toast exit animation length in styles.css.
+const TOAST_EXIT_MS = 180;
 function loadLeftTab() {
   try {
     return localStorage.getItem(LEFT_TAB) === "media" ? "media" : "templates";
@@ -140,6 +144,8 @@ export default function App() {
     [listSlot, setListSlot] = useState(-1),
     // Open panel on narrow screens: "templates", "media" or "properties".
     [panel, setPanel] = useState(null),
+    // Phones and tablets: whether the open panel's sheet is pulled up to full height.
+    [sheetFull, setSheetFull] = useState(false),
     // Left panel tab on wide screens (remembered between visits).
     [leftTab, setLeftTabState] = useState(loadLeftTab),
     [modal, setModal] = useState(null),
@@ -159,11 +165,21 @@ export default function App() {
     setMarginPreview(true);
     if (!live) marginTimer.current = setTimeout(() => setMarginPreview(false), 700);
   };
+  // A sheet opens at half height each time a panel opens or changes.
+  useEffect(() => setSheetFull(false), [panel]);
+  // Stable, so a re-render mid-drag doesn't reset the sheet's drag listeners.
+  const closePanel = useCallback(() => setPanel(null), []);
+  useSheetDrag({ open: !!panel, full: sheetFull, onFull: setSheetFull, onClose: closePanel });
   // tone: "success" (default) or "error"; errors get a warning icon and role="alert".
   const notify = (message, tone = "success") => {
-    setToast({ message, tone });
+    // A fresh id remounts the toast so a new message replays the enter animation;
+    // "leaving" plays the exit animation before the toast is removed.
+    setToast({ message, tone, id: Date.now() });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 3500);
+    toastTimer.current = setTimeout(() => {
+      setToast((t) => t && { ...t, leaving: true });
+      toastTimer.current = setTimeout(() => setToast(""), TOAST_EXIT_MS);
+    }, 3500);
   };
   const setLeftTab = (tab) => {
     setLeftTabState(tab);
@@ -482,6 +498,15 @@ export default function App() {
         e.preventDefault();
         setPlaying((v) => !v);
       }
+      // Scrub keys, unless something focused already used the key (the stage
+      // nudges with arrows, a picked-up slot reorders) or owns arrows (lists).
+      if (!e.defaultPrevented && !e.target.closest?.('[role="listbox"], [role="menu"], [role="tablist"], [role="radiogroup"]')) {
+        const target = scrubTarget(e, clock.current.time, projectRef.current.duration);
+        if (target !== null) {
+          e.preventDefault();
+          seek(target);
+        }
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
         e.shiftKey ? redo() : undo();
@@ -528,12 +553,27 @@ export default function App() {
         stored = change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" }
           : target === "logo" ? { ...base,logo:base.logo ? { ...base.logo,src:media[0].src,name:media[0].name } : newLogo(media[0].src,media[0].name) }
           : { ...base,media:arr,count:Math.max(base.count,...slots.slice(0,media.length).map((i)=>i+1)) });
+        // A new image shows on the stage as it is, without the selection highlight.
+        // Clears the list spotlight too: focus stays on the clicked slot row.
+        if (stored && typeof target === "number") { setSelected(-1); setListSlot(-1); }
         // A logo needs no upload summary: it shows up on the stage at once.
         if (target === "logo" && stored) {
           setUpload(null);
           notify(base.logo ? "Logo replaced" : "Logo added");
           return;
         }
+      }
+      // A clean upload confirms with a toast; the summary dialog stays for skips,
+      // failures and storage errors, which need details the user can read.
+      if (stored && media.length && !failures.length && !skipped) {
+        const images = (n) => `${n} image${n === 1 ? "" : "s"}`;
+        setUpload(null);
+        notify(target === "background" ? "Background image added"
+          : replace ? `Replaced the library with ${images(media.length)}`
+          : replaced === media.length ? `Replaced ${images(replaced)}`
+          : replaced ? `Added ${images(media.length - replaced)}, replaced ${replaced}`
+          : `Added ${images(media.length)}`);
+        return;
       }
       // A batch that would overflow storage is rejected as a whole.
       setUpload({stage:"result", total, uploaded:stored ? media.length : 0, replaced:stored ? replaced : 0, replace, failures, skipped});
@@ -571,7 +611,7 @@ export default function App() {
   const saveStatus = saved ? "saved" : libraryError ? "error" : "saving";
   return (
     <div
-      className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}`}
+      className={view === "projects" ? "projects-shell" : `editor ${panel ? "show-" + panel : ""}${panel && sheetFull ? " sheet-full" : ""}`}
       // Images dragged into the editor bring up the Media tab, so they can be
       // dropped straight onto a slot.
       onDragEnter={(e) => {
@@ -579,7 +619,7 @@ export default function App() {
       }}
     >
       <HoverTooltip />
-      {!libraryReady && !libraryError && <div className="library-loading" role="status">Opening your project…</div>}
+      {!libraryError && <LoadingScreen ready={libraryReady} />}
       {view === "projects" ? <ProjectsPage records={records} currentId={currentId.current} onDismissError={() => setLibraryError("")}
         busy={libraryBusy || !libraryReady} error={libraryError}
         onNew={createShowcase} onImport={() => importRef.current.click()} onOpen={openProject}
@@ -592,14 +632,16 @@ export default function App() {
           updateRecords(await listProjects());
         })} /> : <>
       <header className="topbar">
-        <Brand />
-        <span className="topbar-separator" aria-hidden="true" />
-        <IconButton
-          name="home"
-          label="All Projects"
+        {/* The wordmark is the way back to Projects (hover shows "All projects"). */}
+        <Button
+          className="topbar-home"
+          title="All projects"
+          aria-label="All projects"
           disabled={libraryBusy || !libraryReady}
           onClick={showProjects}
-        />
+        >
+          <span className="topbar-home__logo">kinet</span>
+        </Button>
         <span className="topbar-separator" aria-hidden="true" />
         <div className="history-buttons">
           <IconButton
@@ -772,20 +814,6 @@ export default function App() {
           <Icon name="image" />
           Media
         </Button>
-        <div className="mobile-history">
-          <IconButton
-            variant="secondary" name="undo"
-            label="Undo"
-            disabled={historyIndex.current === 0}
-            onClick={undo}
-          />
-          <IconButton
-            variant="secondary" name="redo"
-            label="Redo"
-            disabled={historyIndex.current === history.current.length - 1}
-            onClick={redo}
-          />
-        </div>
         <Button
           className={panel === "properties" ? "active" : ""}
           aria-pressed={panel === "properties"}
@@ -900,6 +928,18 @@ export default function App() {
               <span>Play or pause the animation</span>
             </p>
             <p className="keyboard-only">
+              <kbd>← / →</kbd>
+              <span>Step one frame · add Shift to jump one second</span>
+            </p>
+            <p className="keyboard-only">
+              <kbd>, / .</kbd>
+              <span>Step one frame back or forward</span>
+            </p>
+            <p className="keyboard-only">
+              <kbd>Home / End</kbd>
+              <span>Go to the start or end</span>
+            </p>
+            <p className="keyboard-only">
               <kbd>⌘ / Ctrl Z</kbd>
               <span>Undo · add Shift to redo</span>
             </p>
@@ -939,7 +979,7 @@ export default function App() {
         </Modal>
       )}
       {toast && (
-        <div className={`toast toast--${toast.tone}`} role={toast.tone === "error" ? "alert" : "status"}>
+        <div key={toast.id} className={`toast toast--${toast.tone}${toast.leaving ? " toast--leaving" : ""}`} role={toast.tone === "error" ? "alert" : "status"}>
           <Icon name={toast.tone === "error" ? "alert" : "check"} />
           {toast.message}
         </div>

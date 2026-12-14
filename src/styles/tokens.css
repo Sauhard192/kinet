@@ -136,6 +136,12 @@
   /* Brand colour marks the main action on a screen (primary buttons). */
   --action-primary: var(--brand-500);
   --action-primary-hover: var(--brand-600);
+  /* Tonal: light brand fill for important "add content" actions that sit
+     below the main action (Upload images, Add logo, Upload background). */
+  --action-tonal: var(--brand-100);
+  --action-tonal-hover: var(--brand-200);
+  --text-on-tonal: var(--brand-700);
+  --icon-on-tonal: var(--brand-500);
   /* Neutral "on" state for controls: slider fills, switches, checkboxes,
      selected pills and drag insertion lines. Selection stays neutral. */
   --control-active: var(--neutral-900);
