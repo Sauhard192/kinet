@@ -1059,7 +1059,9 @@ kbd {
     min-height: 0;
     width: 100%;
     box-shadow: none;
-    overscroll-behavior: contain;
+    /* No bounce or stretch at the scroll ends (it squeezed the sheet's
+       heading and moved its handle); scrolling still doesn't chain out. */
+    overscroll-behavior: none;
   }
   .editor:is(.show-templates, .show-media, .show-properties) {
     grid-template-rows: 60px minmax(0, 1fr) minmax(0, 2fr) var(--layout-mobile-bar-height);
@@ -1191,9 +1193,6 @@ kbd {
   .time-label {
     min-width: 88px;
   }
-  .mobile-nav {
-    padding: 0 var(--space-2);
-  }
   .canvas-wrap {
     border-radius: var(--radius-canvas);
   }
@@ -1217,7 +1216,7 @@ kbd {
 @media (max-width: 1024px) {
   .editor {
     /* Room for the home indicator on phones without a home button. */
-    --layout-mobile-bar-height: calc(56px + env(safe-area-inset-bottom, 0px));
+    --layout-mobile-bar-height: calc(64px + env(safe-area-inset-bottom, 0px));
   }
   .editor:is(.show-templates, .show-media, .show-properties) {
     grid-template-rows: 60px minmax(0, 1fr) minmax(0, 1.25fr) var(--layout-mobile-bar-height);
@@ -1252,16 +1251,33 @@ kbd {
     text-align: left;
     font-variant-numeric: tabular-nums;
   }
+  /* 8px all round the tabs, so the selected tab's grey highlight sits
+     inside the bar with room around it. */
   .mobile-nav {
-    justify-content: space-around;
-    padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px);
+    align-items: stretch;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom, 0px));
   }
   .mobile-nav > button {
     flex: 1;
     flex-direction: column;
     gap: var(--space-0-50);
-    height: 100%;
+    height: auto;
+    padding: 0 var(--space-1);
     font-size: var(--text-caption-size);
+  }
+  /* The open panel's tab: a grey rounded highlight that stays (on touch
+     screens a hover background doesn't persist). */
+  .mobile-nav > button.active,
+  .mobile-nav > button.active:hover:not(:disabled) {
+    background: var(--surface-control);
+    border-radius: var(--radius-control);
+  }
+  /* A sheet is open: the bar lifts above it with a soft shadow. */
+  .editor:is(.show-templates, .show-media, .show-properties) .mobile-nav {
+    position: relative;
+    z-index: 2;
+    box-shadow: 0 -4px 16px var(--alpha-shadow);
   }
 
   /* Sheets: a sticky heading with a grab handle; its title replaces the
@@ -1300,6 +1316,12 @@ kbd {
   .panel-tabs .choices { display: none; }
   .panel-sheet-title { display: block; }
 }
+/* Bottom sheets on phones and touch tablets: no drawn scrollbar (touch
+   scrolling needs none, as in native sheets). It ran down the sheet's edge
+   beside the heading and split the heading from the sheet. */
+@media (max-width: 760px), (max-width: 1024px) and (pointer: coarse) {
+  :is(.gallery, .properties) > .overlay-scrollbar { display: none; }
+}
 @keyframes sheet-in {
   from { opacity: 0; transform: translateY(var(--space-6)); }
 }
@@ -1329,14 +1351,15 @@ kbd {
     color: var(--text-secondary);
     font-size: var(--text-label-size);
   }
-  /* Flush with the sheet below when a panel is open (overrides the inset
-     the tablet layout gives it). */
-  .editor:is(.show-templates, .show-media, .show-properties) .transport {
+  /* Flush with the sheet below when a panel is open. .workspace raises the
+     specificity over the tablet inset rule, which comes later in the file. */
+  .editor:is(.show-templates, .show-media, .show-properties) .workspace .transport {
     margin: 0;
     padding-block: var(--space-1);
   }
   .topbar { border-bottom: var(--border-width-default) solid var(--border-subtle); }
   .mobile-nav { border-top: var(--border-width-default) solid var(--border-subtle); }
+  .editor:is(.show-templates, .show-media, .show-properties) .mobile-nav { border-top-color: transparent; }
   .stage-area { padding: var(--space-4); }
   .show-templates .gallery,
   .show-media .gallery,
@@ -2841,18 +2864,6 @@ dialog.template-search-dialog:not([open]) { display: none; }
 }
 .media-panel {
   padding: var(--space-1) var(--panel-content-padding) var(--panel-content-padding);
-}
-/* Phones: four items share the bottom bar, so each button stacks its icon
-   above a smaller label. */
-@media (max-width: 480px) {
-  .mobile-nav > button {
-    flex-direction: column;
-    gap: var(--space-0-50);
-    height: calc(var(--layout-mobile-bar-height) - var(--space-2));
-    min-width: 56px;
-    padding: 0 var(--space-1);
-    font-size: var(--text-caption-size);
-  }
 }
 
 /* ── Segmented controls: sliding selection ─────────────────────────────── */
