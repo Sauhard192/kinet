@@ -10,6 +10,7 @@ import { PROJECT_STORAGE_LIMIT } from "../engine/projectLibrary.js";
 import TemplatesView from "./TemplatesView.jsx";
 import { groupLabel } from "./Gallery.jsx";
 import { EmptyIcon } from "./UI.jsx";
+import { APP_VERSION } from "../version.js";
 
 const GROUPS_OPEN = "kinet-home-template-groups-open";
 const templateCount = groups.reduce((sum, g) => sum + g.items.length, 0);
@@ -208,6 +209,7 @@ export default function ProjectsPage({ records, currentId, busy, error, onDismis
         </div>
       ))}
       </div>
+      <p className="home-sidebar-version">kinet {APP_VERSION}</p>
     </nav>
     <div key={tab} className="projects-page-content home-tab-body">
       {tab === "templates" ? <TemplatesView busy={busy} onUse={onUseTemplate} filter={filter} onFilter={setFilter} searchRef={searchInput} /> : <>

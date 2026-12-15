@@ -8,6 +8,7 @@ import { normalizeControlValue } from "./engine/controls.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import LeftPanel from "./components/LeftPanel.jsx";
 import { navigate, useRoute } from "./router.js";
+import { APP_VERSION } from "./version.js";
 import TemplateSearch from "./components/TemplateSearch.jsx";
 import Properties from "./components/Properties.jsx";
 import Stage from "./components/Stage.jsx";
@@ -976,6 +977,7 @@ export default function App() {
             Adjust the template controls, then use playback to preview your
             loop.
           </p>
+          <p className="help-version">Kinet {APP_VERSION}</p>
         </Modal>
       )}
       {toast && (

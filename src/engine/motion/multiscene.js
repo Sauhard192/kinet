@@ -140,9 +140,12 @@ export function cardBorder(along, across, radiusPct) {
     ra = r / along,
     rv = r / across,
     pts = [];
+  // Segments per corner grow with the radius: 6 is smooth for small corners
+  // but showed as visible facets on large ones (32 at the 50% maximum).
+  const steps = Math.max(6, Math.ceil(64 * Math.min(0.5, Math.max(0, radiusPct) / 100)));
   const arc = (ca, cv, from) => {
-    for (let k = 0; k <= 6; k++) {
-      const t = from + (k / 6) * (Math.PI / 2);
+    for (let k = 0; k <= steps; k++) {
+      const t = from + (k / steps) * (Math.PI / 2);
       pts.push([ca + ra * Math.cos(t), cv + rv * Math.sin(t)]);
     }
   };
