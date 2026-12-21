@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Button from "./Button.jsx";
 import Icon, { IconButton } from "./Icon.jsx";
 import { SelectableCard } from "./UI.jsx";
-import { moveMedia } from "../engine/model.js";
+import { moveMedia, templateDefaults } from "../engine/model.js";
 import { placeholderSrc } from "../engine/renderer.js";
 
 // The Media tab of the left panel: upload, image count, and the slot list
@@ -183,19 +183,30 @@ export default function MediaPanel({
     >
       <Button variant="tonal" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
       {/* Image count beside its label. Clear images removes every image and
-          the sample images, leaving one empty slot to add images to. */}
+          the sample images, leaving one empty slot to add images to; from
+          there, Use samples brings the template's sample images back. */}
       <div className="media-count">
         <span>Number of images <span className="media-count-value">{samples ? project.count : filled}</span></span>
-        <Button size="sm" variant="secondary"
-          disabled={cleared}
-          onClick={() => {
-            change((p) => ({ ...p, media: [], count: 1, placeholders: false }));
-            onSelect(-1);
-            setAnnouncement("Images cleared.");
-          }}
-        >
-          Clear images
-        </Button>
+        {cleared ? (
+          <Button size="sm" variant="secondary"
+            onClick={() => {
+              change((p) => ({ ...p, media: [], count: templateDefaults(p.template).count, placeholders: true }));
+              setAnnouncement("Sample images restored.");
+            }}
+          >
+            Use samples
+          </Button>
+        ) : (
+          <Button size="sm" variant="secondary"
+            onClick={() => {
+              change((p) => ({ ...p, media: [], count: 1, placeholders: false }));
+              onSelect(-1);
+              setAnnouncement("Images cleared.");
+            }}
+          >
+            Clear images
+          </Button>
+        )}
       </div>
       <p className="sr-only" id="media-reorder-help">
         Press Space or Enter to pick up a slot, arrow keys to move, Enter to

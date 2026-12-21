@@ -20,6 +20,7 @@ import {
   validateProject,
   rememberTemplate,
   switchTemplate,
+  hasUploadedMedia,
 } from "./engine/model.js";
 import { chooseSaveFile, writeSaveFile } from "./engine/saveFile.js";
 import ExportModal from "./components/ExportModal.jsx";
@@ -535,7 +536,11 @@ export default function App() {
     uploadRun.current = token;
     const { files, target, base } = request;
     const cancelled = () => uploadRun.current !== token || projectRef.current !== base;
-    const slots = uploadSlots(base,target,replace);
+    // The first images into a project (only samples or empty slots so far)
+    // replace the samples outright: the slots become just these images, with
+    // no keep-or-replace question.
+    const first = target !== "background" && target !== "logo" && !hasUploadedMedia(base);
+    const slots = uploadSlots(base,target,replace || first);
     setUpload({stage:"processing", current:0, total:files.length});
     try {
       const result = await importImages(files,slots.length,{
@@ -553,6 +558,7 @@ export default function App() {
         media.forEach((item,i)=> { if (base.media[slots[i]]) replaced++; arr[slots[i]]=item; });
         stored = change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" }
           : target === "logo" ? { ...base,logo:base.logo ? { ...base.logo,src:media[0].src,name:media[0].name } : newLogo(media[0].src,media[0].name) }
+          : first ? { ...base,media:[...media],count:media.length,placeholders:false }
           : { ...base,media:arr,count:Math.max(base.count,...slots.slice(0,media.length).map((i)=>i+1)) });
         // A new image shows on the stage as it is, without the selection highlight.
         // Clears the list spotlight too: focus stays on the clicked slot row.
