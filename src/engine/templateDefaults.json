@@ -963,6 +963,36 @@
       "offsetY": 0
     }
   },
+  "Ribbon Zoom": {
+    "count": 10,
+    "duration": 20,
+    "slotRange": {
+      "min": 4,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 3,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 17,
+      "cardAspect": "auto",
+      "perspective": 62,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 6
+    }
+  },
   "Image Trail": {
     "count": 12,
     "duration": 10,

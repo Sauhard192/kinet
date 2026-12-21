@@ -27,6 +27,7 @@ export const motions = {
   "Depth Scroll": [depth.depthScroll, "three"],
   "Cover Ring": [(e) => depth.coverRing(e), "three"],
   "Cover Ring Vertical": [(e) => depth.coverRing(e, true), "three"],
+  "Ribbon Zoom": [depth.ribbonZoom, "three"],
   "Triple Scene": [multi.tripleScene, "flat"],
   "Collage Reel": [multi.collageReel, "flat"],
   "Fan Shuffle": [multi.fanShuffle, "flat"],

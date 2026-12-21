@@ -24,6 +24,7 @@ export const groups = [
       ["Depth Scroll", "depth"],
       ["Cover Ring", "ring"],
       ["Cover Ring Vertical", "vertical"],
+      ["Ribbon Zoom", "ribbon"],
     ],
   },
   {

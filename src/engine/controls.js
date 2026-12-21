@@ -122,6 +122,10 @@ export const sharedControls = {
   flipAxis: control("Flip axis", 0, [0, 1], [0, 1], 1, ""),
   // Carousel & Flow templates.
   curve: control("3D curve (out / in)", 70, [-100, 100], [-100, 100], 5),
+  // Ribbon Zoom: how tightly the ribbon wraps around the viewer, and which
+  // way it scrolls (0 = right to left, 1 = left to right).
+  ribbonCurve: control("Curve", 60, [0, 100], [0, 100], 1),
+  ribbonDirection: control("Direction", 0, [0, 1], [0, 1], 1, ""),
   bloomCurve: control("Curve (out / in)", 0, [-100, 100], [-100, 100], 5),
   flowMotion: control("Motion", 0, [0, 1], [0, 1], 1, ""),
   flowDirection: control("Direction", 0, [0, 1], [0, 1], 1, ""),
@@ -416,6 +420,10 @@ export const templatePanels = {
     pick("orbitDirection", "Direction", [[0, "Clockwise"], [1, "Counter-clockwise"], [2, "Alternate"]]),
   ],
   "Wheel Spin Bottom": wheelPanel(true),
+  "Ribbon Zoom": [
+    pick("ribbonDirection", "Direction", [[0, "Right to left"], [1, "Left to right"]]),
+    ["cardSize"], ["gap"], ["ribbonCurve"], ["perspective"],
+  ],
   "Card Totem": [["cardSize"], ["gap"], ["curve"], flowMotionPick],
   "Film Strip": [["cardSize"], ["gap"], ["curve"], flowMotionPick],
   "Wheel Carousel": [
@@ -575,6 +583,7 @@ templateOverrides["Wheel Spin Bottom"] = {
 };
 // Carousel & Flow templates: per-template defaults and slider ranges.
 const flowOverrides = {
+  "Ribbon Zoom": { ribbonCurve: { default: 75 }, cardSize: { sliderRange: [10, 50] }, gap: { sliderRange: [0, 30] }, perspective: { sliderRange: [20, 100] } },
   "Card Totem": { cardSize: { sliderRange: [22, 50] }, gap: { sliderRange: [1, 8] } },
   "Film Strip": { cardSize: { sliderRange: [22, 48] }, gap: { sliderRange: [1, 8] } },
   "Wheel Carousel": {
@@ -691,7 +700,7 @@ export function assertControlValue(name, key, value) {
 // that draw more cards as the count grows. Others fill the frame or show a
 // fixed number of cards, so a count would do nothing there.
 export const cardCountTemplates = new Set([
-  "Ring Orbit", "Cover Ring", "Cover Ring Vertical",
+  "Ring Orbit", "Cover Ring", "Cover Ring Vertical", "Ribbon Zoom",
   "Orbit Showcase", "Orbit Bloom", "Orbit Carousel", "Photo Orbit", "Focus Orbit",
   "Vortex Spin", "Wheel Spin Bottom", "Sweep Ring",
   "Carousel Flow", "Wheel Carousel", "Focus Slider", "Focus Shift",

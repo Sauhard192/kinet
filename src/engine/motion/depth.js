@@ -12,6 +12,40 @@ export function ringOrbit(e) {
     e.add(i, { x: Math.sin(a) * r, z: Math.cos(a) * r, ry: a, bend: 0.22 });
   }
 }
+// Ribbon Zoom: a band of cards on the inside of a drum around the viewer,
+// scrolling sideways at a steady speed. The middle card sits on the frame
+// plane; cards curve toward the camera on both sides, so they grow and speed
+// up toward the edges. Curve sets how tightly the drum wraps.
+export function ribbonZoom(e) {
+  const s = e.s;
+  const fov = ((18 + s.perspective * 0.65) * Math.PI) / 180;
+  const camera = (5 / Math.tan(fov / 2)) * Math.max(1, e.fh / e.fw);
+  const width = e.size,
+    pitch = width * (1 + (s.gap ?? 6) / 100);
+  const curve = Math.max(0.04, (s.ribbonCurve ?? 60) / 100);
+  const radius = e.fw / 2 / (curve * 1.6);
+  const belt = e.n * pitch;
+  const dir = Math.round(s.ribbonDirection ?? 0) === 1 ? 1 : -1;
+  const shift = dir * e.phase * belt;
+  // Cards stay within this arc: never behind or too near the camera.
+  const reach = Math.min(Math.PI * 0.95, Math.acos(Math.max(-1, 1 - (camera * 0.8) / radius)));
+  const copies = Math.ceil((reach * radius) / belt) + 1;
+  for (let k = 0; k < e.n; k++) {
+    const base = mod(k * pitch + shift + belt / 2, belt) - belt / 2;
+    for (let w = -copies; w <= copies; w++) {
+      const arc = base + w * belt,
+        a = arc / radius;
+      if (Math.abs(a) > reach + width / radius) continue;
+      e.add(k, {
+        x: Math.sin(a) * radius,
+        z: (1 - Math.cos(a)) * radius,
+        ry: -a,
+        width,
+        bend: -width / radius,
+      });
+    }
+  }
+}
 export function coverRing(e, vertical = false) {
   const r = ringRadius(e, e.n, e.size, e.s.ringSize / 20, {
     tangent: true,
