@@ -173,7 +173,7 @@ export default function ExportModal({ project, onClose, onStart }) {
             {summary.emptySlots} image{" "}
             {summary.emptySlots === 1 ? "slot is" : "slots are"} empty.
           </strong>{" "}
-          Placeholder images will appear in your export.
+          {project.placeholders === false ? "They will appear as grey cards in your export." : "Sample images will appear in your export."}
         </div>
       )}
       {error && (

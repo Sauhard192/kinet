@@ -17,8 +17,9 @@ export const sharedControls = {
   gradientAngle: control("Gradient angle", 45, [0, 360], [0, 360], 1, "°"),
   padding: control("Padding", 6, [0, 35]),
   radius: control("Corner radius", 3, [0, 45], [0, 50], 0.5),
-  // Cards drawn, for templates in `cardCountTemplates`; 0 means "one per
-  // image", the default. Images repeat to fill when there are more cards.
+  // Cards drawn, for templates in `cardCountTemplates`; 0 means the
+  // template's default count (see cardsShown in model.js), whatever the
+  // number of images. Images repeat to fill when there are more cards.
   cardCount: control("Card count", 0, [4, 40], [0, 80], 1, ""),
   tiltX: control("Tilt X", 33.36701296923175, [-90, 90], [-180, 180], 1, "°"),
   tiltY: control("Legacy tilt Y", 0, [-90, 90], [-180, 180], 1, "°"),

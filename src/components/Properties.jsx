@@ -22,6 +22,7 @@ import {
   cardSettingKeys,
   resetPosition,
   positionAtDefaults,
+  cardsShown,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
 const gridTemplates = new Set(
@@ -269,13 +270,13 @@ export default function Properties({
         {cardSliders.map(([key, label]) => (
           <React.Fragment key={key}>{slider(key, label || undefined)}</React.Fragment>
         ))}
-        {/* Card count shows one per image until set (stored 0 = follow images). */}
+        {/* Card count shows the template's default until set (stored 0). */}
         {cardCountTemplates.has(project.template) && (
           <PropertyControl
             key={`${project.template}-cardCount`}
             name="cardCount"
             control={controls.cardCount}
-            value={project.settings.cardCount > 0 ? project.settings.cardCount : project.count}
+            value={cardsShown(project)}
             setting={setting}
           />
         )}

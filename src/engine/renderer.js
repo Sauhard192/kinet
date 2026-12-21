@@ -257,6 +257,20 @@ const placeholderSources = Array.from({ length: 9 }, (_, index) =>
   `${import.meta.env?.BASE_URL ?? "/"}assets/images/placeholders/placeholder-${String(index + 1).padStart(2, "0")}.webp`,
 );
 
+// The sample image for media slot `index` (the Media panel shows the same
+// one in the slot's thumbnail).
+export const placeholderSrc = (index) => placeholderSources[index % placeholderSources.length];
+// A plain dimmed grey card, for empty slots once the samples are cleared.
+export function emptyCard() {
+  if (cache.has("empty-card")) return cache.get("empty-card");
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#3c3f47";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  cache.set("empty-card", canvas);
+  return canvas;
+}
 export function sampleCard(index, mono = false) {
   if (!mono) {
     const image = imageFor(placeholderSources[index % placeholderSources.length]);
@@ -284,10 +298,14 @@ export function focusCards(cards, slot) {
   for (const card of cards) if (card.i !== slot) card.opacity *= FOCUS_DIM;
   return cards;
 }
+// Card i shows slot i's image (cards repeat over the slots). An empty slot
+// shows its sample image, or a plain grey card once the samples were
+// cleared (project.placeholders === false, see Clear images).
 export function cardTexture(project, i, mono, time) {
-  return mono
-    ? sampleCard(i, true)
-    : imageFor(project.media[i % project.count]?.src, time) || sampleCard(i, false);
+  if (mono) return sampleCard(i, true);
+  const slot = project.count > 0 ? i % project.count : i;
+  return imageFor(project.media[slot]?.src, time)
+    || (project.placeholders === false ? emptyCard() : sampleCard(slot, false));
 }
 export function render(
   ctx,

@@ -7,6 +7,7 @@ import {
   assertControlValue,
   templatePanels,
   panelWithoutZoom,
+  cardCountTemplates,
 } from "./controls.js";
 import sourceDefaults from "./templateDefaults.json" with { type: "json" };
 export const groups = [
@@ -139,6 +140,15 @@ export const templateFields = [
   "keyframes",
 ];
 const panelRatios = { "16:9": "16:9", "1:1": "1:1", "4:3": "4:3", "3:4": "3:4", "4:5": "4:5", "9:16": "9:16", frame: "Frame", auto: "Auto" };
+// Cards a Card count template draws: the Card count once set, else the
+// template's own default. Never the number of images, so uploading doesn't
+// add or remove cards (images repeat or wait in their slots instead).
+// Other templates draw one card per media slot.
+export function cardsShown(project, settings = project.settings) {
+  if (!cardCountTemplates.has(project.template)) return project.count;
+  if (settings?.cardCount > 0) return Math.round(settings.cardCount);
+  return sourceDefaults[project.template]?.count ?? project.count;
+}
 export function templateDefaults(name) {
   const source = sourceDefaults[name];
   if (!source) throw Error("Unknown template.");
@@ -220,7 +230,9 @@ export function rememberTemplate(project) {
 export const hasUploadedMedia = (project) =>
   (project.media ?? []).some((item) => item?.src);
 function keepProjectCount(project, next) {
-  return hasUploadedMedia(project) ? { ...next, count: project.count } : next;
+  // Cleared samples (placeholders false) also keep the count: the slots are
+  // the user's, empty or not.
+  return hasUploadedMedia(project) || project.placeholders === false ? { ...next, count: project.count } : next;
 }
 export function switchTemplate(project, name) {
   const saved = rememberTemplate(project);

@@ -24,8 +24,19 @@ export default function LeftPanel({ tab, onTab, onClose, templates, media }) {
     shown.current = tab;
     if (panelRef.current) panelRef.current.scrollTop = scrolls.current[tab] ?? 0;
   }, [tab]);
-  const { project } = media;
-  const filled = project.media.slice(0, project.count).filter((m) => m?.src).length;
+  // The tabs stay pinned while the panel scrolls; sticky rows inside a tab
+  // (the template search) sit just below them, at this measured height.
+  const tabsRef = useRef(null);
+  useLayoutEffect(() => {
+    const tabs = tabsRef.current,
+      panel = panelRef.current;
+    if (!tabs || !panel) return;
+    const sync = () => panel.style.setProperty("--panel-tabs-height", `${tabs.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(tabs);
+    return () => observer.disconnect();
+  }, []);
   return (
     <aside
       ref={panelRef}
@@ -36,7 +47,7 @@ export default function LeftPanel({ tab, onTab, onClose, templates, media }) {
       }}
     >
       <OverlayScrollbar scrollRef={panelRef} />
-      <div className="panel-heading panel-tabs">
+      <div ref={tabsRef} className="panel-heading panel-tabs">
         {/* Phones and tablets: the bottom bar picks the tab, so the sheet shows
             a plain title instead of the tab switch. */}
         <span className="panel-sheet-title text-panel-title">{tab === "media" ? "Media" : "Templates"}</span>
@@ -58,10 +69,6 @@ export default function LeftPanel({ tab, onTab, onClose, templates, media }) {
                 <>
                   <Icon name="image" size="var(--icon-size-tab)" />
                   Media
-                  {filled > 0 && (
-                    // Re-keyed so a new count pops in.
-                    <span key={filled} className="panel-tab-count" aria-label={`${filled} images`}>{filled}</span>
-                  )}
                 </>
               ),
             },

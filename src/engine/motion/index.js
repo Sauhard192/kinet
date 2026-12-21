@@ -1,7 +1,7 @@
 import { applyTransitions } from "../transitions.js";
 import sourceDefaults from "../templateDefaults.json" with { type: "json" };
-import { settingsAt, ratios, templates } from "../model.js";
-import { templatePanels, cardCountTemplates } from "../controls.js";
+import { settingsAt, ratios, templates, cardsShown } from "../model.js";
+import { templatePanels } from "../controls.js";
 import { mod, TAU } from "./math.js";
 import * as depth from "./depth.js";
 import { curvedParallax } from "./curvedParallax.js";
@@ -120,11 +120,11 @@ export function motionLayout(project, time, { aspectFor } = {}) {
     ref,
     phase,
     t: phase * TAU,
-    // Cards drawn: the template's Card count where it has one, else one per
-    // image. Card i shows image i modulo the image count (see pose). No
-    // images means no cards: 3D templates paint their 2D background with a
-    // count of 0, and must not get flat copies of their cards there.
-    n: project.count > 0 && cardCountTemplates.has(project.template) && s.cardCount > 0 ? Math.round(s.cardCount) : project.count,
+    // Cards drawn (see cardsShown): Card count templates keep their count
+    // whatever the number of images; card i shows image i modulo the image
+    // count (see pose). No slots means no cards: 3D templates paint their 2D
+    // background with a count of 0, and must not get flat copies there.
+    n: project.count > 0 ? cardsShown(project, s) : 0,
     ratio,
     aspect: (i) => aspects[mod(i, aspects.length)],
     size,

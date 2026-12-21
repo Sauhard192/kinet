@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Button from "./Button.jsx";
-import MediaCount from "./MediaCount.jsx";
 import Icon, { IconButton } from "./Icon.jsx";
 import { SelectableCard } from "./UI.jsx";
-import { useNote } from "./PropertyControl.jsx";
 import { moveMedia } from "../engine/model.js";
+import { placeholderSrc } from "../engine/renderer.js";
 
 // The Media tab of the left panel: upload, image count, and the slot list
 // (drag or keyboard to reorder, drop files on a slot, hover links the slot
@@ -24,13 +23,11 @@ export default function MediaPanel({
   // A row can disappear mid-hover (tab switched, panel closed); never leave
   // cards faded.
   useEffect(() => () => onListSlot(-1), []);
-  // Image count field messages live here: the field remounts on every change.
-  const [countError, setCountError] = useState("");
-  const [countNote, setCountNote] = useNote();
-  const countStatus = (status) => {
-    setCountError(status?.error || "");
-    setCountNote(status?.note || "");
-  };
+  // Sample images fill empty slots until Clear images turns them off; with
+  // them off and no images left, the list is one "Add images" card.
+  const samples = project.placeholders !== false,
+    filled = project.media.slice(0, project.count).filter((m) => m?.src).length,
+    cleared = !samples && filled === 0;
   const [drag, setDrag] = useState(null);
   const [insertion, setInsertion] = useState(null);
   const [announcement, setAnnouncement] = useState("");
@@ -185,46 +182,20 @@ export default function MediaPanel({
       }}
     >
       <Button variant="tonal" className="full media-upload-button" onClick={()=>onMedia("bulk")}><Icon name="plus" />Upload images</Button>
+      {/* Image count beside its label. Clear images removes every image and
+          the sample images, leaving one empty slot to add images to. */}
       <div className="media-count">
-        <span>Number of images</span>
-        <div className="media-count-controls">
-          <IconButton name="minus" size="sm" variant="secondary"
-            label="Fewer images"
-            disabled={project.count <= 1}
-            onClick={() => change((p) => ({ ...p, count: p.count - 1 }))}
-          />
-          <MediaCount
-            key={`${project.id}:${project.template}:${project.count}`}
-            value={project.count}
-            onStatus={countStatus}
-            describedBy={countError || countNote ? "media-count-hint" : undefined}
-            onCommit={(count) => {
-              change((p) => ({ ...p, count }));
-              if (selected >= count) onSelect(-1);
-            }}
-          />
-          <IconButton name="plus" size="sm" variant="secondary"
-            label="More images"
-            disabled={project.count >= 24}
-            onClick={() =>
-              change((p) => ({
-                ...p,
-                count: p.count + 1,
-                media: p.media,
-              }))
-            }
-          />
-          {/* Message sits right under the count box, centred on the group. */}
-          {(countError || countNote) && (
-            <p
-              id="media-count-hint"
-              className={`control-hint text-helper media-count-hint${countError ? " control-hint--error" : ""}`}
-              role={countError ? "alert" : undefined}
-            >
-              {countError || countNote}
-            </p>
-          )}
-        </div>
+        <span>Number of images <span className="media-count-value">{samples ? project.count : filled}</span></span>
+        <Button size="sm" variant="secondary"
+          disabled={cleared}
+          onClick={() => {
+            change((p) => ({ ...p, media: [], count: 1, placeholders: false }));
+            onSelect(-1);
+            setAnnouncement("Images cleared.");
+          }}
+        >
+          Clear images
+        </Button>
       </div>
       <p className="sr-only" id="media-reorder-help">
         Press Space or Enter to pick up a slot, arrow keys to move, Enter to
@@ -233,6 +204,16 @@ export default function MediaPanel({
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
+      {cleared ? (
+        // Nothing left: one empty card that picks any number of images.
+        <Button className="media-slot media-add" onClick={() => onMedia("bulk")}>
+          <span className="media-thumb"><Icon name="plus" size="var(--icon-size-default)" /></span>
+          <span className="slot-info">
+            <strong>Add images</strong>
+            <span>Choose one or more</span>
+          </span>
+        </Button>
+      ) : (
       <div className="media-list" ref={listRef}>
         {Array.from({ length: project.count }, (_, i) => (
           <React.Fragment key={i}>
@@ -288,6 +269,8 @@ export default function MediaPanel({
               >
                 {project.media[i]?.src ? (
                   <img src={project.media[i].src} alt="" draggable={false} />
+                ) : samples ? (
+                  <img className="is-sample" src={placeholderSrc(i)} alt="" draggable={false} />
                 ) : (
                   <Icon name="plus" size="var(--icon-size-default)" />
                 )}
@@ -303,7 +286,7 @@ export default function MediaPanel({
               >
                 <strong>Slot {i + 1}</strong>
                 <span>
-                  {project.media[i]?.name || "Drop or click to add"}
+                  {project.media[i]?.name || (samples ? "Sample image" : "Drop or click to add")}
                 </span>
               </Button>
               {/* One action per row: the trash removes the slot, image and all.
@@ -336,13 +319,7 @@ export default function MediaPanel({
         ))}
         {dropGap(project.count)}
       </div>
-      <Button variant="secondary" className="subtle-button full"
-        onClick={() =>
-          change((p) => ({ ...p, media: p.media.map(() => null) }))
-        }
-      >
-        Clear images
-      </Button>
+      )}
     </div>
   );
 }
