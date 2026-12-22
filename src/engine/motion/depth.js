@@ -1,5 +1,6 @@
 import { TAU, mod, clamp, edge, ramp, hash, stepped } from "./math.js";
 import { gridCapacity, ringRadius } from "./sizing.js";
+import { travel } from "./carousel2d.js";
 
 export function ringOrbit(e) {
   const r = e.s.ringSize / 20;
@@ -12,40 +13,145 @@ export function ringOrbit(e) {
     e.add(i, { x: Math.sin(a) * r, z: Math.cos(a) * r, ry: a, bend: 0.22 });
   }
 }
-// Ribbon Zoom: a band of cards on the inside of a drum around the viewer,
-// scrolling sideways at a steady speed. The middle card sits on the frame
-// plane; cards curve toward the camera on both sides, so they grow and speed
-// up toward the edges. Curve sets how tightly the drum wraps.
-export function ribbonZoom(e) {
+// Ribbon Zoom 1 (sideways) and 2 (vertical): a band of cards on the inside
+// of a drum around the viewer. The middle card sits on the frame plane;
+// cards curve toward the camera on both sides, so they grow and speed up
+// toward the edges. Curve sets how tightly the drum wraps. Motion is
+// continuous, or one card per beat that stops at the centre.
+export function ribbonZoom(e, vertical = false) {
   const s = e.s;
   const fov = ((18 + s.perspective * 0.65) * Math.PI) / 180;
   const camera = (5 / Math.tan(fov / 2)) * Math.max(1, e.fh / e.fw);
   const width = e.size,
-    pitch = width * (1 + (s.gap ?? 6) / 100);
+    // Along the band: card width sideways, the tallest card's height upward.
+    along = vertical ? width / e.ratio : width,
+    pitch = along * (1 + (s.gap ?? 6) / 100);
   const curve = Math.max(0.04, (s.ribbonCurve ?? 60) / 100);
-  const radius = e.fw / 2 / (curve * 1.6);
+  const radius = (vertical ? e.fh : e.fw) / 2 / (curve * 1.6);
   const belt = e.n * pitch;
-  const dir = Math.round(s.ribbonDirection ?? 0) === 1 ? 1 : -1;
-  const shift = dir * e.phase * belt;
+  // Default: right to left, or bottom to top for the vertical band.
+  const reverse = Math.round(s.ribbonDirection ?? 0) === 1;
+  const dir = (vertical ? 1 : -1) * (reverse ? -1 : 1);
+  const shift = dir * travel(e.phase, e.n, pitch, Math.round(s.flowMotion ?? 0) === 1);
   // Cards stay within this arc: never behind or too near the camera.
   const reach = Math.min(Math.PI * 0.95, Math.acos(Math.max(-1, 1 - (camera * 0.8) / radius)));
   const copies = Math.ceil((reach * radius) / belt) + 1;
   for (let k = 0; k < e.n; k++) {
     const base = mod(k * pitch + shift + belt / 2, belt) - belt / 2;
     for (let w = -copies; w <= copies; w++) {
-      const arc = base + w * belt,
-        a = arc / radius;
-      if (Math.abs(a) > reach + width / radius) continue;
+      const a = (base + w * belt) / radius;
+      if (Math.abs(a) > reach + along / radius) continue;
+      const out = Math.sin(a) * radius,
+        z = (1 - Math.cos(a)) * radius;
+      e.add(k, vertical
+        // Bent along its height (a cylinder geometry curved toward the camera).
+        ? { y: out, z, rx: a, width, cylinderRadius: -radius }
+        : { x: out, z, ry: -a, width, bend: -width / radius });
+    }
+  }
+}
+// Paper Carousel 1 (sideways) and 2 (vertical), and Accordion Fold: a row of
+// cards where only the centre card lies flat. The others are crumpled paper,
+// or folded into zigzags. A card smooths out as it reaches the centre and
+// crumples or folds again as it leaves. Motion stops on each card by
+// default, or runs continuously.
+export function paperCarousel(e, vertical = false, style = "crumple") {
+  const s = e.s;
+  const width = e.size,
+    along = vertical ? width / e.ratio : width,
+    gap = along * (s.gap ?? 4) / 100,
+    folding = style === "fold",
+    strength = ((folding ? s.foldDepth : s.crumple) ?? (folding ? 75 : 100)) / 100;
+  // How wide a side card is next to a flat one: crumpled cards are ~74%;
+  // folded cards shrink with the fold angle (see the 3D renderer).
+  const side = folding ? Math.cos(strength * 1.45) : 0.74;
+  const first = along * (0.5 + side / 2 + 0.06) + gap,
+    next = along * side + gap;
+  const visible = Math.max(1, Math.round(s.visibleCards ?? 5));
+  const reverse = Math.round(s.ribbonDirection ?? 0) === 1;
+  const dir = (vertical ? -1 : 1) * (reverse ? -1 : 1);
+  const at = travel(e.phase, e.n, 1, Math.round(s.flowMotion ?? 1) === 1);
+  const reach = visible / 2 + 0.5;
+  const copies = Math.ceil(reach / e.n) + 1;
+  for (let k = 0; k < e.n; k++) {
+    const base = mod(k - at + e.n / 2, e.n) - e.n / 2;
+    for (let w = -copies; w <= copies; w++) {
+      const d = base + w * e.n;
+      if (Math.abs(d) > reach) continue;
+      const m = Math.abs(d),
+        sign = Math.sign(d),
+        pos = sign * (Math.min(m, 1) * first + Math.max(0, m - 1) * next) * dir;
+      // Flat at the centre, fully crumpled or folded one card out.
+      const c = strength * (m >= 1 ? 1 : m * m * (3 - 2 * m));
+      // The outermost cards fade in and out at the edge of the row.
+      const fade = Math.min(1, Math.max(0, (reach - m) / 0.5));
       e.add(k, {
-        x: Math.sin(a) * radius,
-        z: (1 - Math.cos(a)) * radius,
-        ry: -a,
+        [vertical ? "y" : "x"]: pos,
+        z: folding ? -c * 0.15 : -c * 0.3,
+        rz: folding ? 0 : c * sign * 0.08,
         width,
-        bend: -width / radius,
+        ...(folding ? { fold: c, folds: Math.round(s.folds ?? 6) } : { crumple: c, seed: k + 1 }),
+        opacity: fade,
       });
     }
   }
 }
+
+// Rolodex: cards fanned around a horizontal axle, like a desk card file.
+// Tilt sets how far above the file is seen from and Turn swings it
+// sideways, so the fan of waiting cards shows. Every card stays on the axle
+// (so cards never cut through each other); the card in focus stands at the
+// angle that faces the viewer, then flips forward over the axle.
+export function rolodex(e) {
+  const s = e.s;
+  const width = e.size,
+    height = width / e.ratio,
+    r = height * 0.56,
+    step = 0.05 + ((s.rolodexSpread ?? 50) / 100) * 0.2,
+    tilt = ((s.rolodexTilt ?? 20) * Math.PI) / 180,
+    turn = ((s.rolodexTurn ?? 20) * Math.PI) / 180;
+  const at = travel(e.phase, e.n, 1, Math.round(s.flowMotion ?? 1) === 1);
+  // The gap that opens behind the card in focus, and how far a flipped card
+  // falls forward.
+  const open = 0.4,
+    fall = 1.35;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  // A point on the file (angle a on the axle) as seen: tipped away by the
+  // tilt, then turned sideways.
+  const place = (a) => {
+    const y0 = Math.cos(a) * r,
+      z0 = Math.sin(a) * r;
+    const y = y0 * Math.cos(tilt) + z0 * Math.sin(tilt),
+      z = -y0 * Math.sin(tilt) + z0 * Math.cos(tilt);
+    return { x: z * Math.sin(turn), y, z: z * Math.cos(turn) };
+  };
+  // The card in focus leans forward on the axle by the tilt, which leaves
+  // it upright to the viewer; centre the frame on it.
+  const focus = place(tilt);
+  for (let k = 0; k < e.n; k++) {
+    // Card distance from the focus: > 0 still to come, < 0 already flipped.
+    const d = mod(k - at + e.n / 2, e.n) - e.n / 2;
+    if (d > 8 || d < -3) continue;
+    // Angle on the axle (0 = upright on the file).
+    const a = d >= 0
+      ? tilt - (open + tilt) * smooth(Math.min(d, 1)) - Math.max(0, d - 1) * step
+      : tilt + fall * smooth(Math.min(-d, 1)) + Math.max(0, -d - 1) * step;
+    const p = place(a);
+    e.add(k, {
+      x: p.x - focus.x,
+      y: p.y - focus.y,
+      z: p.z - focus.z,
+      rx: a - tilt,
+      ry: turn,
+      width,
+      // Waiting cards dim with depth; flipped ones darken and fade out.
+      shade: d > 0 ? Math.max(0.5, 1 - d * 0.07) : d < 0 ? Math.max(0.5, 1 + d * 0.3) : 1,
+      // A flipped card fades as it falls, so it never hides the next one.
+      opacity: d < 0 ? Math.max(0, 1 + d * 1.4) : 1,
+    });
+  }
+}
+
 export function coverRing(e, vertical = false) {
   const r = ringRadius(e, e.n, e.size, e.s.ringSize / 20, {
     tangent: true,

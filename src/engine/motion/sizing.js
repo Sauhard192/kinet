@@ -74,8 +74,6 @@ export const gapTemplates = new Set([
   "Focus Orbit",
   "Vortex Spin",
   "Wheel Spin Bottom",
-  "Card Totem",
-  "Film Strip",
   "Wheel Carousel",
   "Cover Flow",
   "Cover Flow Vertical",

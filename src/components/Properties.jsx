@@ -23,6 +23,7 @@ import {
   resetPosition,
   positionAtDefaults,
   cardsShown,
+  PAPER_BACK,
 } from "../engine/model.js";
 import Icon, { IconButton } from "./Icon.jsx";
 const gridTemplates = new Set(
@@ -317,6 +318,10 @@ export default function Properties({
             <div className="control-label text-label">{entry.label}</div>
             <SegmentedControl scrollable label={entry.label} items={entry.options.map(([value, label]) => ({ value, label }))} value={Math.round(project.settings[entry.choice] ?? controls[entry.choice].default)} onChange={(v) => change((p) => ({...p, settings: {...p.settings, [entry.choice]: v}}))} />
           </div> : slider(entry[0], entry[1] || undefined))}
+          {/^Paper Carousel/.test(project.template) && (
+            <ColorField label="Back colour" value={project.paperBack || PAPER_BACK}
+              onChange={(paperBack) => change((p) => ({ ...p, paperBack }))} />
+          )}
         </> : <>
         {slider("zoom")}
         {!usesThree(project) && !isoTemplates.has(project.template) && slider("padding")}

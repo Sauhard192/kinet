@@ -6,6 +6,7 @@ import { Thumbnail, groupLabel } from "./Gallery.jsx";
 import { groups } from "../engine/model.js";
 import { searchTemplates } from "../engine/templateSearch.js";
 import { toggleFavorite, useFavorites } from "../engine/favorites.js";
+import { useNewTemplates } from "../engine/newTemplates.js";
 import TemplatePreview from "./TemplatePreview.jsx";
 
 const allTemplates = groups.flatMap((g) => g.items.map(([name]) => ({ name, group: g.name })));
@@ -44,6 +45,7 @@ export function popHeart(button, { ring = true } = {}) {
 // sidebar and the pills stay in step.
 export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter, searchRef }) {
   const favorites = useFavorites();
+  const newNames = useNewTemplates();
   const [query, setQuery] = useState("");
   const [previewing, setPreviewing] = useState(null);
   const searching = query.trim() !== "";
@@ -123,10 +125,11 @@ export default function TemplatesView({ busy, onUse, filter, onFilter: setFilter
                   className="home-template-open"
                   onClick={() => setPreviewing(name)}
                   aria-haspopup="dialog"
-                  aria-label={`Preview ${name}`}
+                  aria-label={`Preview ${name}${newNames.has(name) ? " (new)" : ""}`}
                 >
                   <span className="home-template-preview">
                     <Thumbnail name={name} size={320} />
+                    {newNames.has(name) && <span className="new-tag">New</span>}
                   </span>
                   <span className="home-template-name">{name}</span>
                   <span className="home-template-group">{groupLabel(group)}</span>

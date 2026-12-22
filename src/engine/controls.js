@@ -121,11 +121,50 @@ export const sharedControls = {
   spinRate: control("Spins / loop", 2, [1, 8], [1, 16], 1, ""),
   flipAxis: control("Flip axis", 0, [0, 1], [0, 1], 1, ""),
   // Carousel & Flow templates.
-  curve: control("3D curve (out / in)", 70, [-100, 100], [-100, 100], 5),
-  // Ribbon Zoom: how tightly the ribbon wraps around the viewer, and which
-  // way it scrolls (0 = right to left, 1 = left to right).
+  // Ribbon Zooms: how tightly the ribbon wraps around the viewer, and which
+  // way it scrolls (0 = right to left / bottom to top, 1 = the other way).
   ribbonCurve: control("Curve", 60, [0, 100], [0, 100], 1),
   ribbonDirection: control("Direction", 0, [0, 1], [0, 1], 1, ""),
+  // Paper Carousels: cards in view, and how tightly the side cards crumple.
+  visibleCards: control("Visible cards", 5, [3, 9], [1, 15], 2, ""),
+  crumple: control("Crumple", 100, [0, 100]),
+  // Accordion Fold: panels per card, and how far the side cards fold shut.
+  folds: control("Folds", 6, [2, 12], [2, 12], 2, ""),
+  foldDepth: control("Fold depth", 75, [0, 100]),
+  // Rolodex: the angle between waiting cards, how far above the file is
+  // seen from (the card in focus stays upright), and its sideways turn.
+  rolodexSpread: control("Spread", 50, [0, 100]),
+  rolodexTilt: control("Tilt", 20, [0, 60], [0, 80], 1, "°"),
+  rolodexTurn: control("Turn", 20, [-45, 45], [-80, 80], 1, "°"),
+  // Split Flap: tiles across and down, images each tile flaps through.
+  flapCols: control("Columns", 6, [2, 12], [1, 16], 1, ""),
+  flapRows: control("Rows", 4, [2, 10], [1, 12], 1, ""),
+  flips: control("Flips per tile", 3, [1, 6], [1, 10], 1, ""),
+  flapOrder: control("Order", 0, [0, 2], [0, 2], 1, ""),
+  tileGap: control("Tile gap", 2, [0, 10], [0, 30], 0.5),
+  // Blinds Turn.
+  slatAxis: control("Slats", 0, [0, 1], [0, 1], 1, ""),
+  // Page Turn.
+  pageStyle: control("Pages", 0, [0, 1], [0, 1], 1, ""),
+  pageCurl: control("Page curl", 55, [0, 100], [0, 100]),
+  bookTilt: control("Tilt", 16, [0, 60], [0, 80], 1, "°"),
+  // Domino Wave: spacing as a share of the card's height, and the view.
+  dominoGap: control("Spacing", 44, [25, 90], [10, 150]),
+  dominoTilt: control("Tilt", 30, [5, 70], [0, 90], 1, "°"),
+  dominoTurn: control("Turn", -32, [-70, 70], [-85, 85], 1, "°"),
+  // Slot Reels.
+  reels: control("Reels", 3, [1, 5], [1, 8], 1, ""),
+  landing: control("Land on", 0, [0, 1], [0, 1], 1, ""),
+  motionBlur: control("Motion blur", 50, [0, 100], [0, 100]),
+  // Pinboard.
+  photosShown: control("Photos on board", 7, [2, 14], [1, 23], 1, ""),
+  photoBorder: control("White border", 5, [0, 15], [0, 30]),
+  sway: control("Sway", 50, [0, 100], [0, 200]),
+  // Lens Sweep.
+  lensCols: control("Columns", 4, [2, 8], [1, 12], 1, ""),
+  lensSize: control("Lens size", 56, [25, 100], [10, 150]),
+  lensZoom: control("Magnify", 2.4, [1.2, 4], [1, 6], 0.1, "×"),
+  lensPath: control("Motion", 0, [0, 1], [0, 1], 1, ""),
   bloomCurve: control("Curve (out / in)", 0, [-100, 100], [-100, 100], 5),
   flowMotion: control("Motion", 0, [0, 1], [0, 1], 1, ""),
   flowDirection: control("Direction", 0, [0, 1], [0, 1], 1, ""),
@@ -256,8 +295,6 @@ ranges(
 );
 ranges(
   [
-    "Card Totem",
-    "Film Strip",
     "Cover Flow",
     "Cover Flow Vertical",
     "Carousel Flow",
@@ -373,6 +410,20 @@ const wheelPanel = (bottom) => [
 ];
 const flowMotionPick = pick("flowMotion", "Motion", [[0, "Continuous"], [1, "Stop at center"]]);
 const axisPick = pick("axis", "Direction", [[0, "Horizontal"], [1, "Vertical"]]);
+const paperPanel = (vertical) => [
+  pick("ribbonDirection", "Direction", vertical
+    ? [[0, "Bottom to top"], [1, "Top to bottom"]]
+    : [[0, "Right to left"], [1, "Left to right"]]),
+  flowMotionPick,
+  ["cardSize"], ["gap"], ["visibleCards"], ["crumple"],
+];
+const ribbonPanel = (vertical) => [
+  pick("ribbonDirection", "Direction", vertical
+    ? [[0, "Bottom to top"], [1, "Top to bottom"]]
+    : [[0, "Right to left"], [1, "Left to right"]]),
+  flowMotionPick,
+  ["cardSize"], ["gap"], ["ribbonCurve"], ["perspective"],
+];
 // Panel templates whose cards fill grid cells, so Card ratio does nothing.
 export const panelWithoutRatio = new Set([
   "Grid Reveal", "Spotlight Zoom", "Flip Grid", "Pop Grid", "Center Stage", "Focus Shift", "Zoom Parallax",
@@ -420,12 +471,39 @@ export const templatePanels = {
     pick("orbitDirection", "Direction", [[0, "Clockwise"], [1, "Counter-clockwise"], [2, "Alternate"]]),
   ],
   "Wheel Spin Bottom": wheelPanel(true),
-  "Ribbon Zoom": [
+  "Accordion Fold": [
     pick("ribbonDirection", "Direction", [[0, "Right to left"], [1, "Left to right"]]),
-    ["cardSize"], ["gap"], ["ribbonCurve"], ["perspective"],
+    flowMotionPick,
+    ["cardSize"], ["gap"], ["visibleCards"], ["folds"], ["foldDepth"],
   ],
-  "Card Totem": [["cardSize"], ["gap"], ["curve"], flowMotionPick],
-  "Film Strip": [["cardSize"], ["gap"], ["curve"], flowMotionPick],
+  Rolodex: [flowMotionPick, ["cardSize"], ["rolodexSpread"], ["rolodexTilt"], ["rolodexTurn"], ["perspective"]],
+  "Split Flap": [
+    ["cardSize"], ["flapCols"], ["flapRows"], ["tileGap"], ["flips"],
+    pick("flapOrder", "Order", [[0, "Left to right"], [1, "Diagonal"], [2, "Random"]]),
+    ["hold"], ["perspective"],
+  ],
+  "Blinds Turn": [
+    pick("slatAxis", "Slat direction", [[0, "Vertical"], [1, "Horizontal"]]),
+    ["cardSize"], ["slats"], ["stagger"], ["hold"], ["perspective"],
+  ],
+  "Page Turn": [
+    pick("pageStyle", "Pages", [[0, "One image per page"], [1, "Image across both"]]),
+    ["cardSize", "Book size"], ["pageCurl"], ["bookTilt"], ["hold"], ["perspective"],
+  ],
+  "Domino Wave": [["cardSize"], ["dominoGap"], ["dominoTilt"], ["dominoTurn"], ["perspective"]],
+  "Slot Reels": [
+    pick("landing", "Land on", [[0, "Different images"], [1, "Same image"]]),
+    ["cardSize"], ["reels"], ["gap"], ["motionBlur"], ["hold"], ["perspective"],
+  ],
+  Pinboard: [["cardSize", "Photo size"], ["photosShown"], ["photoBorder"], ["sway"]],
+  "Lens Sweep": [
+    pick("lensPath", "Motion", [[0, "Glide"], [1, "Stop on images"]]),
+    ["lensSize"], ["lensZoom"], ["lensCols"], ["gap"],
+  ],
+  "Paper Carousel 1": paperPanel(false),
+  "Paper Carousel 2": paperPanel(true),
+  "Ribbon Zoom 1": ribbonPanel(false),
+  "Ribbon Zoom 2": ribbonPanel(true),
   "Wheel Carousel": [
     spinDirection, ["cardSize"], ["wheelSize"], ["anticipation"], ["overshoot"], ["hold"],
   ],
@@ -583,9 +661,19 @@ templateOverrides["Wheel Spin Bottom"] = {
 };
 // Carousel & Flow templates: per-template defaults and slider ranges.
 const flowOverrides = {
-  "Ribbon Zoom": { ribbonCurve: { default: 75 }, cardSize: { sliderRange: [10, 50] }, gap: { sliderRange: [0, 30] }, perspective: { sliderRange: [20, 100] } },
-  "Card Totem": { cardSize: { sliderRange: [22, 50] }, gap: { sliderRange: [1, 8] } },
-  "Film Strip": { cardSize: { sliderRange: [22, 48] }, gap: { sliderRange: [1, 8] } },
+  "Accordion Fold": { flowMotion: { default: 1 }, cardSize: { sliderRange: [15, 60] }, gap: { sliderRange: [0, 20] } },
+  "Split Flap": { cardSize: { sliderRange: [30, 100] }, hold: { default: 35, sliderRange: [0, 80] } },
+  "Blinds Turn": { cardSize: { sliderRange: [30, 100] }, stagger: { default: 45 }, hold: { default: 40, sliderRange: [0, 80] } },
+  "Page Turn": { cardSize: { sliderRange: [30, 100] }, hold: { default: 35, sliderRange: [0, 80] } },
+  "Domino Wave": { cardSize: { sliderRange: [12, 50] } },
+  "Slot Reels": { cardSize: { sliderRange: [12, 60] }, gap: { sliderRange: [0, 30] }, hold: { default: 25, sliderRange: [5, 60], hardRange: [5, 80] } },
+  Pinboard: { cardSize: { sliderRange: [15, 60] } },
+  "Lens Sweep": { gap: { sliderRange: [0, 20] } },
+  Rolodex: { flowMotion: { default: 1 }, cardSize: { sliderRange: [20, 70] }, perspective: { sliderRange: [10, 100] } },
+  "Paper Carousel 1": { flowMotion: { default: 1 }, cardSize: { sliderRange: [15, 60] }, gap: { sliderRange: [0, 20] } },
+  "Paper Carousel 2": { flowMotion: { default: 1 }, cardSize: { sliderRange: [15, 60] }, gap: { sliderRange: [0, 20] } },
+  "Ribbon Zoom 1": { ribbonCurve: { default: 75 }, cardSize: { sliderRange: [10, 50] }, gap: { sliderRange: [0, 30] }, perspective: { sliderRange: [20, 100] } },
+  "Ribbon Zoom 2": { ribbonCurve: { default: 75 }, cardSize: { sliderRange: [10, 50] }, gap: { sliderRange: [0, 30] }, perspective: { sliderRange: [20, 100] } },
   "Wheel Carousel": {
     cardSize: { sliderRange: [40, 90] },
     wheelSize: { default: 105, sliderRange: [70, 160], hardRange: [10, 250] },
@@ -700,7 +788,7 @@ export function assertControlValue(name, key, value) {
 // that draw more cards as the count grows. Others fill the frame or show a
 // fixed number of cards, so a count would do nothing there.
 export const cardCountTemplates = new Set([
-  "Ring Orbit", "Cover Ring", "Cover Ring Vertical", "Ribbon Zoom",
+  "Ring Orbit", "Cover Ring", "Cover Ring Vertical", "Ribbon Zoom 1", "Ribbon Zoom 2", "Paper Carousel 1", "Paper Carousel 2", "Accordion Fold", "Rolodex", "Domino Wave",
   "Orbit Showcase", "Orbit Bloom", "Orbit Carousel", "Photo Orbit", "Focus Orbit",
   "Vortex Spin", "Wheel Spin Bottom", "Sweep Ring",
   "Carousel Flow", "Wheel Carousel", "Focus Slider", "Focus Shift",

@@ -1,3 +1,4 @@
+import { markTemplateUsed } from "./engine/newTemplates.js";
 import { importImages, uploadSlots } from "./engine/mediaImport.js";
 import { newLogo } from "./engine/logo.js";
 import Button from "./components/Button.jsx";
@@ -22,12 +23,15 @@ import {
   switchTemplate,
   hasUploadedMedia,
 } from "./engine/model.js";
-import { chooseSaveFile, writeSaveFile } from "./engine/saveFile.js";
+import { chooseSaveFile, saveFiles, writeSaveFile } from "./engine/saveFile.js";
 import ExportModal from "./components/ExportModal.jsx";
 import LoadingScreen from "./components/LoadingScreen.jsx";
 import useSheetDrag from "./components/useSheetDrag.js";
 import { scrubTarget } from "./engine/scrub.js";
 const STORAGE = "kinet-local-project-v1";
+const PROJECT_FILE_EXTENSION = ".kinet.json";
+const projectFileName = (data) => `${(data.name || "showcase").replace(/[\/\\:*?"<>|]/g, "-")}${PROJECT_FILE_EXTENSION}`;
+const projectFileBlob = (data) => new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
 const RECENT_TEMPLATES = "kinet-recent-templates";
 const LEFT_TAB = "kinet-left-tab";
 // Matches the toast exit animation length in styles.css.
@@ -427,6 +431,10 @@ export default function App() {
     })();
     return () => { cancelled = true; };
   }, [route, libraryReady]);
+  // Using a template in the editor, however it got there, retires its New tag.
+  useEffect(() => {
+    if (view === "editor") markTemplateUsed(project.template);
+  }, [view, project.template]);
   // The tab title names the page (also shown in the Back / Forward menus).
   useEffect(() => {
     document.title = view === "editor"
@@ -452,13 +460,28 @@ export default function App() {
     if (savingFile.current) return false;
     savingFile.current = true;
     try {
-      const name = `${(data.name || "showcase").replace(/[\/\\:*?"<>|]/g, "-")}.kinet.json`;
+      const name = projectFileName(data);
       const destination = await chooseSaveFile(name, "application/json", ".json");
-      await writeSaveFile(destination, new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), name);
+      await writeSaveFile(destination, projectFileBlob(data), name);
       notify(destination ? "Project file saved" : "Project download started");
       return true;
     } catch (error) {
       if (error.name !== "AbortError") notify(`Could not save project file: ${error.message}`, "error");
+      return false;
+    } finally { savingFile.current = false; }
+  };
+  // Several project files at once: into one chosen folder where the browser
+  // allows it, otherwise as separate downloads.
+  const downloadProjects = async (list) => {
+    if (list.length === 1) return downloadProject(list[0]);
+    if (savingFile.current) return false;
+    savingFile.current = true;
+    try {
+      const toFolder = await saveFiles(list.map((data) => ({ name: projectFileName(data), blob: () => projectFileBlob(data) })), PROJECT_FILE_EXTENSION);
+      notify(toFolder ? `${list.length} project files saved` : `${list.length} project downloads started`);
+      return true;
+    } catch (error) {
+      if (error.name !== "AbortError") notify(`Could not save project files: ${error.message}`, "error");
       return false;
     } finally { savingFile.current = false; }
   };
@@ -530,17 +553,16 @@ export default function App() {
     uploadRun.current = null;
     setUpload(null);
   };
-  const runUpload = async (request, replace = false) => {
+  const runUpload = async (request) => {
     if (uploadRun.current) return;
     const token = {};
     uploadRun.current = token;
     const { files, target, base } = request;
     const cancelled = () => uploadRun.current !== token || projectRef.current !== base;
     // The first images into a project (only samples or empty slots so far)
-    // replace the samples outright: the slots become just these images, with
-    // no keep-or-replace question.
+    // replace the samples outright: the slots become just these images.
     const first = target !== "background" && target !== "logo" && !hasUploadedMedia(base);
-    const slots = uploadSlots(base,target,replace || first);
+    const slots = uploadSlots(base,target,first);
     setUpload({stage:"processing", current:0, total:files.length});
     try {
       const result = await importImages(files,slots.length,{
@@ -554,7 +576,7 @@ export default function App() {
       const { media, failures, skipped, total } = result;
       let replaced = 0, stored = true;
       if (media.length) {
-        const arr = replace ? Array(Math.max(base.count,media.length)).fill(null) : [...base.media];
+        const arr = [...base.media];
         media.forEach((item,i)=> { if (base.media[slots[i]]) replaced++; arr[slots[i]]=item; });
         stored = change(target === "background" ? { ...base,bgImage:media[0].src,bgMode:"Image" }
           : target === "logo" ? { ...base,logo:base.logo ? { ...base.logo,src:media[0].src,name:media[0].name } : newLogo(media[0].src,media[0].name) }
@@ -576,29 +598,27 @@ export default function App() {
         const images = (n) => `${n} image${n === 1 ? "" : "s"}`;
         setUpload(null);
         notify(target === "background" ? "Background image added"
-          : replace ? `Replaced the library with ${images(media.length)}`
           : replaced === media.length ? `Replaced ${images(replaced)}`
           : replaced ? `Added ${images(media.length - replaced)}, replaced ${replaced}`
           : `Added ${images(media.length)}`);
         return;
       }
       // A batch that would overflow storage is rejected as a whole.
-      setUpload({stage:"result", total, uploaded:stored ? media.length : 0, replaced:stored ? replaced : 0, replace, failures, skipped});
+      setUpload({stage:"result", total, uploaded:stored ? media.length : 0, replaced:stored ? replaced : 0, failures, skipped});
     } catch (error) {
       if (uploadRun.current === token) { setUpload(null); notify(error.message, "error"); }
     } finally { if (uploadRun.current === token) uploadRun.current=null; }
   };
   const readFiles = (files, target, base = projectRef.current) => {
-    if (uploadRun.current || upload?.stage === "choice") return;
+    if (uploadRun.current) return;
     const list=Array.from(files);
     if (!list.length) return;
     if (base !== projectRef.current) { notify("The project changed. Please select your images again.", "error"); return; }
-    const request={files:list,target,base};
-    if (target === "bulk" && base.media.some(Boolean)) setUpload({stage:"choice",request});
-    else runUpload(request);
+    // New images fill the empty slots, then add slots; existing images stay.
+    runUpload({files:list,target,base});
   };
   const chooseMedia = (target, files) => {
-    if (uploadRun.current || upload?.stage === "choice") return;
+    if (uploadRun.current) return;
     if (files) { readFiles(files,target); return; }
     pickerProject.current=projectRef.current;
     uploadTarget.current=target;
@@ -632,7 +652,7 @@ export default function App() {
         onNew={createShowcase} onImport={() => importRef.current.click()} onOpen={openProject}
         tab={route.page === "templates" ? "templates" : "projects"} filter={route.filter || "all"} onNavigate={navigate}
         onUseTemplate={(name) => libraryAction(() => startFromTemplate(name))}
-        onRename={renameProject} onDelete={deleteProject} onDownload={downloadProject}
+        onRename={renameProject} onDelete={deleteProject} onDownload={downloadProject} onDownloadMany={downloadProjects}
         onDuplicate={(id) => libraryAction(async () => {
           const row = recordsRef.current.find((item) => item.id === id);
           await putProject(newProjectId(), { ...row.project, name: `${row.project.name || "Untitled showcase"} copy` });
@@ -859,15 +879,7 @@ export default function App() {
         }}
       />
 
-      {upload && <Modal className="project-action-dialog bulk-upload-dialog" title={upload.stage === "choice" ? "Upload images" : upload.stage === "processing" ? "Uploading images" : "Upload complete"} onClose={cancelUpload}>
-        {upload.stage === "choice" && <>
-          <p className="modal-description">Keep your existing images and fill available slots, or replace the shared image library with this batch?</p>
-          <div className="modal-actions modal-actions--stacked">
-          <Button variant="primary" size="lg" className="full" onClick={()=>runUpload(upload.request)}>Keep existing &amp; add</Button>
-          <Button variant="secondary" size="lg" className="full" onClick={()=>runUpload(upload.request,true)}>Replace existing</Button>
-          <Button size="lg" className="full" onClick={cancelUpload}>Cancel</Button>
-          </div>
-        </>}
+      {upload && <Modal className="project-action-dialog bulk-upload-dialog" title={upload.stage === "processing" ? "Uploading images" : "Upload complete"} onClose={cancelUpload}>
         {upload.stage === "processing" && <>
           <p role="status" className="modal-description">Processing {upload.current} of {upload.total} files…</p>
           <div className="modal-actions modal-actions--stacked">
@@ -876,7 +888,7 @@ export default function App() {
         </>}
         {upload.stage === "result" && <>
           <p role="status" className="modal-description">Uploaded {upload.uploaded} of {upload.total} images.
-            {upload.uploaded>0 && (upload.replace ? " Replaced the existing image library." : ` Added ${upload.uploaded-upload.replaced}; replaced ${upload.replaced}.`)}
+            {upload.uploaded>0 && ` Added ${upload.uploaded-upload.replaced}; replaced ${upload.replaced}.`}
             {!upload.uploaded && " Your project was left unchanged."}
           </p>
           {(upload.skipped>0 || upload.failures.length>0) && <p className="bulk-upload-warning" role="status">

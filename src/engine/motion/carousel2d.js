@@ -28,7 +28,7 @@ export const beat = (phase, n) => {
 };
 // Distance travelled along a belt of n cards with pitch `pitch`:
 // continuous, or one card per beat with an eased move then a rest.
-const travel = (phase, n, pitch, stepped) => {
+export const travel = (phase, n, pitch, stepped) => {
   if (!stepped) return phase * n * pitch;
   const { index, local } = beat(phase, n);
   return (index + ease(span(local, 0, 0.55))) * pitch;
@@ -72,86 +72,6 @@ export function slice(st, i, axis, w, h, a0, a1, s0, s1, mid, cross, opts = {}) 
     st.draw(i, centered(mid, cy, w, h), { ...rest, outline, matrix: [sx, 0, 0, sy], clipY: c0, clipH: c1 - c0 });
   }
 }
-
-// ── Film Strip / Card Totem ──────────────────────────────────────────────
-// A belt of cards glides through the centre. Curve > 0 wraps the belt around
-// a drum (cards squeeze and darken towards the edges); curve < 0 bows it the
-// other way (cards stretch and speed up towards the edges).
-function ribbon(e, vertical) {
-  const st = stage(e, 6);
-  const { W, H } = st;
-  const size = u * setting(e, "cardSize", vertical ? 34 : 32);
-  // Along = size on the belt's axis, across = the other side.
-  const across = size,
-    along = vertical ? size / e.ratio : size * e.ratio;
-  const gap = u * setting(e, "gap", 2.5);
-  const curve = setting(e, "curve", 70) / 100,
-    p = Math.abs(curve),
-    sign = Math.sign(curve);
-  const n = Math.max(3, e.n),
-    pitch = along + gap,
-    belt = n * pitch;
-  const shift = travel(e.phase, n, pitch, choice(e, "flowMotion", 0) === 1);
-  const span0 = vertical ? H : W,
-    centre = span0 / 2,
-    crossMid = (vertical ? W : H) / 2;
-  const reach = span0 / 2 + pitch,
-    arc = Math.max(0.06, p * (Math.PI / 2.2)),
-    R = reach / arc,
-    norm = 1 - Math.cos(arc);
-  const place = (v) => {
-    if (sign > 0) return Math.sin(Math.max(-Math.PI / 2, Math.min(Math.PI / 2, v / R))) * R;
-    if (sign < 0) {
-      const k = v / reach;
-      return v * (1 + 0.45 * p * k * k);
-    }
-    return v;
-  };
-  const bend = (v) => Math.min(1.5, (1 - Math.cos(Math.min(Math.abs(v) / R, Math.PI / 2))) / norm);
-  const w = vertical ? across : along,
-    h = vertical ? along : across;
-  const axis = vertical ? "y" : "x";
-  const slices = 24;
-  for (let i = 0; i < n; i++) {
-    const base = mod(i * pitch - shift, belt) - belt / 2;
-    for (let wrap = -1; wrap <= 1; wrap++) {
-      const at = base + wrap * belt;
-      if (Math.abs(place(at)) > span0 / 2 + along * 1.5) continue;
-      // Cards darken as they wrap away (shade, so overlapping slices stay seamless).
-      const shade = sign > 0 ? Math.max(0.25, 1 - 0.45 * p * bend(at)) : 1;
-      if (p < 0.03) {
-        const c = centre + place(at);
-        st.draw(i, vertical ? centered(crossMid, c, w, h) : centered(c, crossMid, w, h), { shade });
-        continue;
-      }
-      let prev = centre + place(at - along / 2);
-      const start = at - along / 2;
-      const bent = {
-        border: cardBorder(along, across, e.s.radius ?? 0),
-        map: (a, v) => {
-          const pos = start + a * along,
-            z = bend(pos),
-            p0 = centre + place(sign > 0 ? Math.max(-R * Math.PI / 2, Math.min(R * Math.PI / 2, pos)) : pos),
-            q = crossMid + v * across * (sign > 0 ? 1 - 0.55 * p * z : 1 + 0.4 * p * z);
-          return vertical ? [q, p0] : [p0, q];
-        },
-      };
-      for (let k = 0; k < slices; k++) {
-        const end = at - along / 2 + ((k + 1) * along) / slices;
-        if (sign > 0 && Math.abs(end / R) >= Math.PI / 2) break;
-        const s0 = prev,
-          s1 = centre + place(end);
-        prev = s1;
-        if (s1 <= s0) continue;
-        const z = bend(at - along / 2 + ((k + 0.5) * along) / slices);
-        const thick = across * (sign > 0 ? 1 - 0.55 * p * z : 1 + 0.4 * p * z);
-        slice(st, i, axis, w, h, k / slices, (k + 1) / slices, s0, s1, crossMid, thick, { shade, bent });
-      }
-    }
-  }
-}
-export const filmStrip = (e) => ribbon(e, false);
-export const cardTotem = (e) => ribbon(e, true);
 
 // ── Wheel Carousel ───────────────────────────────────────────────────────
 // Big cards on a giant wheel whose hub sits below the frame. Each beat the

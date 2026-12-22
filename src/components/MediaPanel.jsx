@@ -215,16 +215,7 @@ export default function MediaPanel({
       <div className="sr-only" role="status" aria-live="polite">
         {announcement}
       </div>
-      {cleared ? (
-        // Nothing left: one empty card that picks any number of images.
-        <Button className="media-slot media-add" onClick={() => onMedia("bulk")}>
-          <span className="media-thumb"><Icon name="plus" size="var(--icon-size-default)" /></span>
-          <span className="slot-info">
-            <strong>Add images</strong>
-            <span>Choose one or more</span>
-          </span>
-        </Button>
-      ) : (
+      {!cleared && (
       <div className="media-list" ref={listRef}>
         {Array.from({ length: project.count }, (_, i) => (
           <React.Fragment key={i}>
@@ -330,6 +321,17 @@ export default function MediaPanel({
         ))}
         {dropGap(project.count)}
       </div>
+      )}
+      {/* Always last: an empty card that picks any number of images (they
+          fill empty slots, then add new ones). Gone once all 24 are used. */}
+      {filled < 24 && (
+        <Button className="media-slot media-add" onClick={() => onMedia("bulk")}>
+          <span className="media-thumb"><Icon name="plus" size="var(--icon-size-default)" /></span>
+          <span className="slot-info">
+            <strong>Add images</strong>
+            <span>Choose one or more</span>
+          </span>
+        </Button>
       )}
     </div>
   );

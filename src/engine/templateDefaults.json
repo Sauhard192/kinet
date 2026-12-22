@@ -604,68 +604,6 @@
       "offsetY": 0
     }
   },
-  "Film Strip": {
-    "count": 6,
-    "duration": 12,
-    "slotRange": {
-      "min": 3,
-      "max": 12
-    },
-    "params": {
-      "backgroundType": "color",
-      "background": "#101014",
-      "backgroundImage": "",
-      "padding": 6,
-      "cornerRadius": 3,
-      "shadowEnabled": false,
-      "shadowX": 0,
-      "shadowY": 1,
-      "shadowBlur": 1.5,
-      "shadowSpread": -0.25,
-      "shadowOpacity": 40,
-      "shadowColor": "#000000",
-      "easing": "smooth",
-      "easeBezier": "0.50,0.00,0.50,1.00",
-      "cardSize": 32,
-      "cardAspect": "1:1",
-      "gap": 2.5,
-      "curve": 70,
-      "motion": "flow",
-      "offsetX": 0,
-      "offsetY": 0
-    }
-  },
-  "Card Totem": {
-    "count": 6,
-    "duration": 12,
-    "slotRange": {
-      "min": 3,
-      "max": 12
-    },
-    "params": {
-      "backgroundType": "color",
-      "background": "#101014",
-      "backgroundImage": "",
-      "padding": 6,
-      "cornerRadius": 3,
-      "shadowEnabled": false,
-      "shadowX": 0,
-      "shadowY": 1,
-      "shadowBlur": 1.5,
-      "shadowSpread": -0.25,
-      "shadowOpacity": 40,
-      "shadowColor": "#000000",
-      "easing": "smooth",
-      "easeBezier": "0.50,0.00,0.50,1.00",
-      "cardSize": 34,
-      "cardAspect": "1:1",
-      "gap": 2.5,
-      "curve": 70,
-      "motion": "flow",
-      "offsetX": 0,
-      "offsetY": 0
-    }
-  },
   "Deck Peel": {
     "count": 4,
     "duration": 9,
@@ -963,7 +901,7 @@
       "offsetY": 0
     }
   },
-  "Ribbon Zoom": {
+  "Ribbon Zoom 1": {
     "count": 10,
     "duration": 20,
     "slotRange": {
@@ -991,6 +929,366 @@
       "offsetX": 0,
       "offsetY": 0,
       "gap": 6
+    }
+  },
+  "Ribbon Zoom 2": {
+    "count": 10,
+    "duration": 20,
+    "slotRange": {
+      "min": 4,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 3,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 17,
+      "cardAspect": "auto",
+      "perspective": 62,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 6
+    }
+  },
+  "Paper Carousel 1": {
+    "count": 9,
+    "duration": 18,
+    "slotRange": {
+      "min": 3,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 32,
+      "cardAspect": "auto",
+      "perspective": 30,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Paper Carousel 2": {
+    "count": 9,
+    "duration": 18,
+    "slotRange": {
+      "min": 3,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 32,
+      "cardAspect": "auto",
+      "perspective": 30,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Accordion Fold": {
+    "count": 9,
+    "duration": 18,
+    "slotRange": {
+      "min": 3,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 34,
+      "cardAspect": "auto",
+      "perspective": 30,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Rolodex": {
+    "count": 10,
+    "duration": 18,
+    "slotRange": {
+      "min": 3,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 52,
+      "cardAspect": "auto",
+      "perspective": 55,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Split Flap": {
+    "count": 6,
+    "duration": 18,
+    "slotRange": {
+      "min": 2,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 84,
+      "cardAspect": "4:3",
+      "perspective": 45,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Blinds Turn": {
+    "count": 6,
+    "duration": 18,
+    "slotRange": {
+      "min": 2,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 84,
+      "cardAspect": "auto",
+      "perspective": 45,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Page Turn": {
+    "count": 8,
+    "duration": 14,
+    "slotRange": {
+      "min": 2,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 82,
+      "cardAspect": "3:4",
+      "perspective": 25,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Domino Wave": {
+    "count": 8,
+    "duration": 10,
+    "slotRange": {
+      "min": 2,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 21,
+      "cardAspect": "3:4",
+      "perspective": 20,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Slot Reels": {
+    "count": 6,
+    "duration": 16,
+    "slotRange": {
+      "min": 2,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 29,
+      "cardAspect": "1:1",
+      "perspective": 30,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 6
+    }
+  },
+  "Pinboard": {
+    "count": 10,
+    "duration": 16,
+    "slotRange": {
+      "min": 2,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 0,
+      "cornerRadius": 0,
+      "shadowEnabled": true,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 2,
+      "shadowSpread": 0,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 32,
+      "cardAspect": "auto",
+      "perspective": 55,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
+    }
+  },
+  "Lens Sweep": {
+    "count": 12,
+    "duration": 12,
+    "slotRange": {
+      "min": 1,
+      "max": 24
+    },
+    "params": {
+      "backgroundType": "color",
+      "background": "#101014",
+      "backgroundImage": "",
+      "padding": 6,
+      "cornerRadius": 0,
+      "shadowEnabled": false,
+      "shadowX": 0,
+      "shadowY": 1,
+      "shadowBlur": 1.5,
+      "shadowSpread": -0.25,
+      "shadowOpacity": 40,
+      "shadowColor": "#000000",
+      "easing": "smooth",
+      "easeBezier": "0.50,0.00,0.50,1.00",
+      "cardSize": 52,
+      "cardAspect": "1:1",
+      "perspective": 0,
+      "offsetX": 0,
+      "offsetY": 0,
+      "gap": 4
     }
   },
   "Image Trail": {

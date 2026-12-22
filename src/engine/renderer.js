@@ -495,7 +495,7 @@ export function render(
     // of a card) draws only its own piece of the image and of the shadow.
     const strip = !c.clipPoly && !c.diagonal &&
       (c.clipX > 1e-4 || c.clipY > 1e-4 || c.clipX + c.clipW < 1 - 1e-4 || c.clipY + c.clipH < 1 - 1e-4);
-    if (project.shadow && !layered) {
+    if (project.shadow && !layered && c.cast !== false) {
       dc.save();
       if (strip) {
         // The card's shadow, limited to this strip's band (open-ended on the

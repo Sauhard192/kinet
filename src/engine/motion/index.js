@@ -14,6 +14,7 @@ import * as grid from "./grid2d.js";
 import * as focus from "./focus2d.js";
 import * as reveal from "./reveal2d.js";
 import * as stack from "./stack2d.js";
+import * as objects from "./objects.js";
 
 // Explicit per-template dispatch: no fallback to a generic animation family.
 export const motions = {
@@ -27,7 +28,19 @@ export const motions = {
   "Depth Scroll": [depth.depthScroll, "three"],
   "Cover Ring": [(e) => depth.coverRing(e), "three"],
   "Cover Ring Vertical": [(e) => depth.coverRing(e, true), "three"],
-  "Ribbon Zoom": [depth.ribbonZoom, "three"],
+  "Ribbon Zoom 1": [(e) => depth.ribbonZoom(e), "three"],
+  "Ribbon Zoom 2": [(e) => depth.ribbonZoom(e, true), "three"],
+  "Paper Carousel 1": [(e) => depth.paperCarousel(e), "three"],
+  "Paper Carousel 2": [(e) => depth.paperCarousel(e, true), "three"],
+  "Accordion Fold": [(e) => depth.paperCarousel(e, false, "fold"), "three"],
+  Rolodex: [depth.rolodex, "three"],
+  "Split Flap": [objects.splitFlap, "three"],
+  "Blinds Turn": [objects.blindsTurn, "three"],
+  "Page Turn": [objects.pageTurn, "three"],
+  "Domino Wave": [objects.dominoWave, "three"],
+  "Slot Reels": [objects.slotReels, "three"],
+  Pinboard: [objects.pinboard, "flat"],
+  "Lens Sweep": [objects.lensSweep, "three"],
   "Triple Scene": [multi.tripleScene, "flat"],
   "Collage Reel": [multi.collageReel, "flat"],
   "Fan Shuffle": [multi.fanShuffle, "flat"],
@@ -45,8 +58,6 @@ export const motions = {
   "Focus Orbit": [orbit2d.focusOrbit, "flat"],
   "Vortex Spin": [orbit2d.vortexSpin, "flat"],
   "Wheel Spin Bottom": [orbit2d.wheelSpinBottom, "flat"],
-  "Card Totem": [flow.cardTotem, "flat"],
-  "Film Strip": [flow.filmStrip, "flat"],
   "Wheel Carousel": [flow.wheelCarousel, "flat"],
   "Cover Flow": [flow.coverFlowH, "flat"],
   "Cover Flow Vertical": [flow.coverFlowV, "flat"],
@@ -202,6 +213,7 @@ export function motionLayout(project, time, { aspectFor } = {}) {
   return {
     cards: e.cards,
     occluder: e.occluder,
+    lens: e.lens,
     size,
     ratio,
     settings: s,

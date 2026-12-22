@@ -4,6 +4,7 @@ import { groups, initialProject, templateDefaults } from "../engine/model.js";
 import { searchTemplates } from "../engine/templateSearch.js";
 import { registerThumbnail } from "../engine/thumbnailScheduler.js";
 import { useFavorites } from "../engine/favorites.js";
+import { useNewTemplates } from "../engine/newTemplates.js";
 import Icon, { IconButton } from "./Icon.jsx";
 import { AccordionHeading, EmptyIcon, SelectableCard } from "./UI.jsx";
 export function Thumbnail({ name, size = 240 }) {
@@ -24,6 +25,7 @@ export default function TemplateBrowser({ current, onSelect, onOpenSearch }) {
   const [closed, setClosed] = useState({});
   const [query, setQuery] = useState("");
   const favorites = useFavorites();
+  const newNames = useNewTemplates();
   // Favourites (hearted on the home page) come first as their own group.
   const shownGroups = favorites.length
     ? [{ name: "FAVOURITES", items: favorites.map((name) => [name]) }, ...groups]
@@ -99,6 +101,7 @@ export default function TemplateBrowser({ current, onSelect, onOpenSearch }) {
                   >
                     <Thumbnail name={name} />
                     <span>{name}</span>
+                    {newNames.has(name) && <span className="new-tag">New</span>}
                   </SelectableCard>
                 ))}
               </div>

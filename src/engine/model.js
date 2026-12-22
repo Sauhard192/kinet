@@ -24,7 +24,8 @@ export const groups = [
       ["Depth Scroll", "depth"],
       ["Cover Ring", "ring"],
       ["Cover Ring Vertical", "vertical"],
-      ["Ribbon Zoom", "ribbon"],
+      ["Ribbon Zoom 1", "ribbon"],
+      ["Ribbon Zoom 2", "ribbon"],
     ],
   },
   {
@@ -62,8 +63,12 @@ export const groups = [
   {
     name: "CAROUSEL & FLOW",
     items: [
-      ["Card Totem", "columns"],
-      ["Film Strip", "rows"],
+      ["Paper Carousel 1", "paper"],
+      ["Paper Carousel 2", "paper"],
+      ["Accordion Fold", "paper"],
+      ["Rolodex", "wheel"],
+      ["Page Turn", "book"],
+      ["Slot Reels", "columns"],
       ["Wheel Carousel", "wheel"],
       ["Cover Flow", "flow"],
       ["Cover Flow Vertical", "vertical"],
@@ -79,6 +84,7 @@ export const groups = [
       ["Grid Reveal", "grid"],
       ["Spotlight Zoom", "grid"],
       ["Flip Grid", "flip"],
+      ["Lens Sweep", "lens"],
       ["Pop Grid", "pop"],
       ["Ticker Loop", "rows"],
       ["Ticker Tilt", "diagonal"],
@@ -98,6 +104,8 @@ export const groups = [
   {
     name: "REVEAL & WIPE",
     items: [
+      ["Split Flap", "flap"],
+      ["Blinds Turn", "blinds"],
       ["Diagonal Wipe", "diagonal"],
       ["Stripe Reveal", "columns"],
       ["Split Reveal", "triple"],
@@ -107,6 +115,8 @@ export const groups = [
   {
     name: "STACK & SCATTER",
     items: [
+      ["Pinboard", "scatter"],
+      ["Domino Wave", "domino"],
       ["Stack Slide", "stack"],
       ["Cascade Drop", "stack"],
       ["Cascade Deck", "fan"],
@@ -130,12 +140,15 @@ export const ratios = {
 };
 export const defaults = { ...defaultSettings };
 // Frame ratio, background, intro/outro, and ordered card media are shared across the project.
+// Off-white, the default back of the paper in the Paper Carousels.
+export const PAPER_BACK = "#f2eee6";
 export const templateFields = [
   "duration",
   "count",
   "cardRatio",
   "shadow",
   "shadowColor",
+  "paperBack",
   "settings",
   "texts",
   "keyframes",
@@ -172,6 +185,8 @@ export function templateDefaults(name) {
     cardRatio: panelRatios[p.cardAspect] && templatePanels[name] ? panelRatios[p.cardAspect] : "1:1",
     shadow: p.shadowEnabled || false,
     shadowColor: "#000000",
+    // Paper Carousels: the colour of the paper's back, seen where it curls.
+    paperBack: PAPER_BACK,
     settings,
     texts: [],
     logo: null,
@@ -335,17 +350,45 @@ export function settingsAt(project) {
   if (panelWithoutZoom.has(project.template)) settings.zoom = 100;
   return settings;
 }
+// Controls that no longer exist: Film Strip and Card Totem's bend, Slide
+// Projector's two, and Lens Sweep's drawn rim. Add to this list whenever a
+// control is removed, or projects saved with it stop opening.
+const retiredSettings = ["curve", "slideZoom", "lampGlow", "lensRim"];
 export function validateProject(p) {
   // Focus Orbit's own card count (ringCards) became the shared Card count.
-  const renameRingCards = (settings) => {
-    if (!settings || !("ringCards" in settings)) return settings;
-    const { ringCards, ...rest } = settings;
-    return { ...rest, cardCount: rest.cardCount ?? ringCards };
+  // Retired settings are dropped wherever they were saved: every project
+  // stores every control, whichever template it uses.
+  const cleanSettings = (state) => {
+    if (!state) return state;
+    const drop = (values) => values && typeof values === "object" && retiredSettings.some((key) => key in values)
+      ? Object.fromEntries(Object.entries(values).filter(([key]) => !retiredSettings.includes(key)))
+      : values;
+    let settings = drop(state.settings);
+    if (settings && "ringCards" in settings) {
+      const { ringCards, ...rest } = settings;
+      settings = { ...rest, cardCount: rest.cardCount ?? ringCards };
+    }
+    const keyframes = drop(state.keyframes);
+    return settings === state.settings && keyframes === state.keyframes ? state
+      : { ...state, settings, ...(keyframes ? { keyframes } : {}) };
   };
-  if (p?.settings) p = { ...p, settings: renameRingCards(p.settings) };
+  p = cleanSettings(p);
   if (p?.templateStates) {
     p = { ...p, templateStates: Object.fromEntries(Object.entries(p.templateStates).map(([name, state]) =>
-      [name, state?.settings ? { ...state, settings: renameRingCards(state.settings) } : state])) };
+      [name, cleanSettings(state)])) };
+  }
+  // Renamed and retired templates: Ribbon Zoom became Ribbon Zoom 1 (and
+  // gained a vertical Ribbon Zoom 2); Film Strip and Card Totem were retired
+  // for the Ribbon Zooms, which share their sideways and upward travel;
+  // Slide Projector for Center Stage, the other single large image.
+  for (const [from, to] of [["Ribbon Zoom", "Ribbon Zoom 1"], ["Film Strip", "Ribbon Zoom 1"], ["Card Totem", "Ribbon Zoom 2"], ["Slide Projector", "Center Stage"]]) {
+    if (p?.template === from) p = { ...p, template: to, ...(from === "Ribbon Zoom" ? {} : { settings: {} }) };
+    if (p?.templateStates?.[from]) {
+      const templateStates = { ...p.templateStates };
+      if (from === "Ribbon Zoom") templateStates[to] ??= templateStates[from];
+      delete templateStates[from];
+      p = { ...p, templateStates };
+    }
   }
   // Retired Wheel Spin projects open as Wheel Spin Bottom (same controls).
   if (p?.template === "Wheel Spin") p = { ...p, template: "Wheel Spin Bottom" };
